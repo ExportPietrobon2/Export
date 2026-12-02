@@ -753,9 +753,9 @@ function renderAutomacao(a) {
   $('fr-area').innerHTML = `
     <div class="fr-status-grade">
       <div class="fr-status">
-        <h3>Leitura de PDF ${estado(a.pdf.ativo)}</h3>
-        <p class="mb-1">Lê faturas e boletos em PDF e extrai número, valores, CT-es cobrados e linha digitável.</p>
-        ${a.pdf.ativo ? '' : '<p class="texto-sub mb-0">Configure <code>ANTHROPIC_API_KEY</code> no Railway. Sem isso, faturas e boletos precisam ser digitados.</p>'}
+        <h3>Leitura de PDF ${estado(true)}</h3>
+        <p class="mb-1">Lê faturas, boletos e DACTEs em PDF e tira número, vencimento, valor, CT-es cobrados e linha digitável.</p>
+        <p class="texto-sub mb-0">${a.pdf.ia ? 'Usando IA (Anthropic), com a leitura própria como reserva.' : 'Leitura própria, sem custo. Funciona com PDFs gerados por sistema; PDFs escaneados (foto) precisam ser digitados. Confira os dados da fatura na primeira vez de cada transportadora.'}</p>
       </div>
       <div class="fr-status">
         <h3>Caixa de e-mail ${estado(a.email.ativo)}</h3>
@@ -765,7 +765,7 @@ function renderAutomacao(a) {
       </div>
       <div class="fr-status">
         <h3>SEFAZ (CT-es automáticos) ${estado(a.sefaz.ativo)}</h3>
-        <p class="mb-1">${a.sefaz.ativo ? `Buscando os CT-es em que o CNPJ ${esc(a.sefaz.cnpj)} é tomador, de hora em hora.` : 'Configure <code>PIETROBON_CNPJ</code> e o certificado A1 (<code>CERTIFICADO_A1_BASE64</code> e <code>CERTIFICADO_A1_SENHA</code>) no Railway.'}</p>
+        <p class="mb-1">${a.sefaz.ativo ? `Buscando os CT-es em que o CNPJ ${esc(a.sefaz.cnpj)} é tomador, de hora em hora.` : 'Configure o certificado A1 (<code>CERTIFICADO_A1_BASE64</code> e <code>CERTIFICADO_A1_SENHA</code>) no Railway.'}</p>
         <p class="texto-sub mb-0">Última consulta: ${dataHora(a.sefaz.ultima)} · próxima permitida: ${dataHora(a.sefaz.proxima)} · NSU ${esc(a.sefaz.nsu || '0')}</p>
         ${a.sefaz.resultado ? `<p class="texto-sub mb-0">${res(a.sefaz.resultado)}</p>` : ''}
         ${a.sefaz.erro ? `<p class="text-danger small mb-0 mt-1">${esc(a.sefaz.erro)}</p>` : ''}
@@ -887,7 +887,7 @@ async function iniciar() {
       <div class="fr-envio-icone">📥</div>
       <div class="fr-envio-texto">
         <strong>Arraste aqui os arquivos de frete</strong>
-        <span class="texto-sub">XML de CT-e e de NF-e, PDF de fatura e de boleto, ou um ZIP com tudo. Pode mandar vários de uma vez.</span>
+        <span class="texto-sub">XML de CT-e e de NF-e, PDF de fatura, boleto ou DACTE, ou um ZIP com tudo. Pode mandar vários de uma vez.</span>
       </div>
       <div class="fr-envio-botoes">
         <button class="btn btn-pietrobon btn-sm" id="fr-escolher">Escolher arquivos</button>

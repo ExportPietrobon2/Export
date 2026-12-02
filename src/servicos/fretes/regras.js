@@ -5,6 +5,9 @@ const norm = (s) =>
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '')
 
+const CNPJ_PIETROBON_PADRAO = '97580260000115'
+const cnpjPietrobon = () => String(process.env.PIETROBON_CNPJ || CNPJ_PIETROBON_PADRAO).replace(/\D/g, '')
+
 const raizCnpj = (c) => String(c || '').replace(/\D/g, '').slice(0, 8)
 
 const arred = (n) => Math.round((Number(n) || 0) * 100) / 100
@@ -115,6 +118,7 @@ function analisarComponentes(componentes, permitidas, aliquota) {
 
 module.exports = {
   norm,
+  cnpjPietrobon,
   isoData,
   raizCnpj,
   arred,

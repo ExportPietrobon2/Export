@@ -7,7 +7,7 @@ const { lerBoleto, formatarLinha } = require('../servicos/fretes/boleto')
 const { lerConfig } = require('../servicos/fretes/estrutura')
 const { configuracaoEmail } = require('../servicos/fretes/caixa-email')
 const { configuracaoSefaz } = require('../servicos/fretes/sefaz-cte')
-const { pdfDisponivel } = require('../servicos/fretes/leitura-pdf')
+const { leituraComIa } = require('../servicos/fretes/leitura-pdf')
 const { cicloFretes } = require('../rotinas/fretes')
 const { raizCnpj } = require('../servicos/fretes/regras')
 
@@ -632,7 +632,7 @@ rotas.get(
     const sefaz = configuracaoSefaz()
     const ler = async (k) => (await lerConfig(k)) || null
     res.json({
-      pdf: { ativo: pdfDisponivel() },
+      pdf: { ativo: true, ia: leituraComIa() },
       email: {
         ativo: !!email,
         conta: email ? email.auth.user : null,
@@ -649,7 +649,7 @@ rotas.get(
         erro: await ler('sefaz_ultimo_erro'),
         resultado: json(await ler('sefaz_ultimo_resultado'), null)
       },
-      cnpj_pietrobon: !!String(process.env.PIETROBON_CNPJ || '').replace(/\D/g, ''),
+      cnpj_pietrobon: true,
       ciclo: await ler('ciclo_ultima_execucao')
     })
   })

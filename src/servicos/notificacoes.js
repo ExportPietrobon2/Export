@@ -63,9 +63,12 @@ async function enviarPush(titulo, corpo, url, chave) {
   }
 }
 
-const EMAIL_TESTE = process.env.EMAIL_TESTE || 'pietrobonexport2@gmail.com'
-
-const MODO_TESTE = process.env.MODO_TESTE !== 'false'
+const DESTINATARIOS_PERMITIDOS = [
+  'export@pietrobon.com.br',
+  'export2@pietrobon.com.br',
+  'export3@pietrobon.com.br',
+  'joaoantonio@pietrobon.com.br'
+]
 
 const CHAVE_API_BREVO = process.env.BREVO_API_KEY
 
@@ -73,14 +76,13 @@ const EMAIL_REMETENTE = process.env.EMAIL_REMETENTE || 'export2@pietrobon.com.br
 
 if (!CHAVE_API_BREVO) console.warn('BREVO_API_KEY não configurada — e-mails não serão enviados.')
 
-async function obterDestinatarios(papeis) {
-  if (MODO_TESTE) return [EMAIL_TESTE]
-  if (papeis && papeis.length) {
-    const [rows] = await banco.query('SELECT email FROM usuarios WHERE papel IN (?) AND recebe_email = 1', [papeis])
-    return rows.map((r) => r.email)
-  }
-  const [rows] = await banco.query('SELECT email FROM usuarios WHERE recebe_email = 1')
-  return rows.map((r) => r.email)
+function somentePermitidos(emails) {
+  const lista = (emails || []).map((e) =>
+    String(e || '')
+      .trim()
+      .toLowerCase()
+  )
+  return [...new Set(lista.filter((e) => DESTINATARIOS_PERMITIDOS.includes(e)))]
 }
 
 async function podeEnviarHoje(chave) {
@@ -99,50 +101,17 @@ async function podeEnviarHoje(chave) {
   }
 }
 
-async function enviarEmail(assunto, corpo, papeis) {
+async function enviarPelaBrevo(assunto, corpo, emails) {
   try {
     if (!CHAVE_API_BREVO) return
-    const destinatarios = await obterDestinatarios(papeis)
+    const destinatarios = somentePermitidos(emails)
     if (!destinatarios.length) return
 
-    const html = `
- <div style="font-family:'Segoe UI',sans-serif;max-width:600px;margin:0 auto;"><div style="background:linear-gradient(120deg,#ED3237,#C6242A);padding:24px 28px;border-radius:12px 12px 0 0;"><p style="color:#fff;font-size:1.2rem;font-weight:800;margin:0;">Hub de Exportações Pietrobon</p></div><div style="background:#fff;padding:28px;border:1px solid #f0d0d0;border-top:none;border-radius:0 0 12px 12px;">
- ${corpo}
- <hr style="border:none;border-top:1px solid #f0d0d0;margin:24px 0;"><p style="font-size:0.78rem;color:#8a6a6a;margin:0;">Pietrobon & Cia Ltda · Hub de Exportações Pietrobon<br>
- ${MODO_TESTE ? '<strong style="color:#ED3237">Modo teste — notificação enviada apenas para ' + EMAIL_TESTE + '</strong>' : ''}</p></div></div>`
-
-    const resposta = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: { 'api-key': CHAVE_API_BREVO, 'Content-Type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({
-        sender: { email: EMAIL_REMETENTE, name: 'Hub de Exportações Pietrobon' },
-        to: destinatarios.map((email) => ({ email })),
-        subject: assunto,
-        htmlContent: html
-      })
-    })
-
-    if (!resposta.ok) {
-      const txt = await resposta.text()
-      console.error('Erro Brevo:', resposta.status, txt)
-    } else {
-      console.log('Email enviado:', assunto)
-    }
-  } catch (e) {
-    console.error('Erro ao enviar email:', e.message)
-  }
-}
-
-async function enviarEmailPara(assunto, corpo, emails) {
-  try {
-    if (!CHAVE_API_BREVO) return
-    const destinatarios = MODO_TESTE ? [EMAIL_TESTE] : (emails || []).filter(Boolean)
-    if (!destinatarios.length) return
     const html = `
  <div style="font-family:'Segoe UI',sans-serif;max-width:640px;margin:0 auto;"><div style="background:linear-gradient(120deg,#ED3237,#C6242A);padding:24px 28px;border-radius:12px 12px 0 0;"><p style="color:#fff;font-size:1.2rem;font-weight:800;margin:0;">Hub de Exportações Pietrobon</p></div><div style="background:#fff;padding:28px;border:1px solid #f0d0d0;border-top:none;border-radius:0 0 12px 12px;">
  ${corpo}
- <hr style="border:none;border-top:1px solid #f0d0d0;margin:24px 0;"><p style="font-size:0.78rem;color:#8a6a6a;margin:0;">Pietrobon & Cia Ltda · Hub de Exportações Pietrobon<br>
- ${MODO_TESTE ? '<strong style="color:#ED3237">Modo teste — enviado apenas para ' + EMAIL_TESTE + '</strong>' : ''}</p></div></div>`
+ <hr style="border:none;border-top:1px solid #f0d0d0;margin:24px 0;"><p style="font-size:0.78rem;color:#8a6a6a;margin:0;">Pietrobon & Cia Ltda · Hub de Exportações Pietrobon</p></div></div>`
+
     const resposta = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: { 'api-key': CHAVE_API_BREVO, 'Content-Type': 'application/json', accept: 'application/json' },
@@ -153,15 +122,32 @@ async function enviarEmailPara(assunto, corpo, emails) {
         htmlContent: html
       })
     })
+
     if (!resposta.ok) {
       const txt = await resposta.text()
       console.error('Erro Brevo:', resposta.status, txt)
     } else {
-      console.log('Email enviado:', assunto)
+      console.log('Email enviado:', assunto, '→', destinatarios.join(', '))
     }
   } catch (e) {
     console.error('Erro ao enviar email:', e.message)
   }
 }
 
-module.exports = { CHAVE_PUBLICA_VAPID, enviarEmail, enviarEmailPara, enviarPush, garantirTabelaPush, podeEnviarHoje }
+async function enviarEmail(assunto, corpo) {
+  return enviarPelaBrevo(assunto, corpo, DESTINATARIOS_PERMITIDOS)
+}
+
+async function enviarEmailPara(assunto, corpo, emails) {
+  return enviarPelaBrevo(assunto, corpo, emails)
+}
+
+module.exports = {
+  CHAVE_PUBLICA_VAPID,
+  DESTINATARIOS_PERMITIDOS,
+  enviarEmail,
+  enviarEmailPara,
+  enviarPush,
+  garantirTabelaPush,
+  podeEnviarHoje
+}

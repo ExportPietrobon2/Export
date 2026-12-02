@@ -2,7 +2,7 @@ const https = require('https')
 const zlib = require('zlib')
 const { bloco, texto } = require('./xml')
 const { lerCte } = require('./leitura-xml')
-const { raizCnpj } = require('./regras')
+const { raizCnpj, cnpjPietrobon } = require('./regras')
 const { processarArquivo } = require('./importacao')
 const { lerConfig, gravarConfig } = require('./estrutura')
 
@@ -14,14 +14,14 @@ const MAX_LOTES_POR_EXECUCAO = 20
 const doBase64 = (v) => (v ? Buffer.from(String(v).replace(/\s/g, ''), 'base64') : null)
 
 function configuracaoSefaz() {
-  const cnpj = String(process.env.PIETROBON_CNPJ || '').replace(/\D/g, '')
+  const cnpj = cnpjPietrobon()
   const pfx = doBase64(process.env.CERTIFICADO_A1_BASE64)
   const certPem = doBase64(process.env.CERTIFICADO_PEM_BASE64)
   const chavePem = doBase64(process.env.CERTIFICADO_CHAVE_PEM_BASE64)
   if (cnpj.length !== 14 || (!pfx && !(certPem && chavePem))) return null
   return {
     cnpj,
-    uf: String(process.env.SEFAZ_UF_CODIGO || '41'),
+    uf: String(process.env.SEFAZ_UF_CODIGO || '43'),
     ambiente: process.env.SEFAZ_AMBIENTE === 'homologacao' ? '2' : '1',
     url: process.env.SEFAZ_CTE_URL || URL_PRODUCAO,
     tls: pfx

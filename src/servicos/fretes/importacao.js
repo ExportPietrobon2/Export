@@ -274,7 +274,7 @@ async function processarConteudo(buffer, nome, origem, anexoId) {
     return [{ tipo: 'ignorado', texto: `${nome}: XML não reconhecido (esperado CT-e, NF-e ou evento)` }]
   }
   if (tipo === 'pdf') {
-    const docs = await lerPdf(buffer.toString('base64'))
+    const docs = await lerPdf(buffer.toString('base64'), nome, buffer)
     const resultados = []
     let faturaDoArquivo = null
     const ordenados = [...docs].sort((a, b) => (a.tipo === 'fatura' ? -1 : b.tipo === 'fatura' ? 1 : 0))
@@ -283,6 +283,7 @@ async function processarConteudo(buffer, nome, origem, anexoId) {
         if (d.tipo === 'fatura') {
           const r = await gravarFatura(d, origem, anexoId)
           faturaDoArquivo = r.id
+          if (Array.isArray(d.avisos) && d.avisos.length) r.texto += ` (confira: ${d.avisos.join('; ')})`
           resultados.push(r)
         } else if (d.tipo === 'boleto') {
           resultados.push(await gravarBoleto(d, origem, anexoId, faturaDoArquivo))
@@ -341,7 +342,7 @@ async function processarArquivo({ nome, buffer, origem = 'upload', remetente, as
   } catch (e) {
     resultados = [{ tipo: 'erro', texto: `${nome}: ${e.message}` }]
   }
-  const houveErroDeLeitura = resultados.some((x) => x.tipo === 'erro') && !resultados.some((x) => x.id)
+  const houveErroDeLeitura = !resultados.some((x) => x.id || ['nfe', 'evento', 'dacte'].includes(x.tipo))
   if (houveErroDeLeitura) {
     await banco.query('DELETE FROM frete_anexos WHERE id = ?', [anexoId])
   } else {

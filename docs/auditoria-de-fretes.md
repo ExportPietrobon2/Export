@@ -6,12 +6,23 @@ A tela **Auditoria de fretes** (menu → Fretes) confere sozinha os CT-es, as fa
 
 | Forma | O que entra | Precisa configurar |
 |---|---|---|
-| Arrastar arquivos na tela | XML de CT-e e de NF-e, PDF de fatura e boleto, ZIP com vários arquivos | Nada (para PDF: `ANTHROPIC_API_KEY`) |
+| Arrastar arquivos na tela | XML de CT-e e de NF-e, PDF de fatura, boleto e DACTE, ZIP com vários arquivos | Nada |
 | Digitar | Fatura (número, valor e CT-es) ou boleto (linha digitável) | Nada |
 | Caixa de e-mail (a cada hora) | Anexos XML, PDF e ZIP dos e-mails não lidos | `FRETES_IMAP_*` |
-| SEFAZ (a cada hora) | Todos os CT-es em que a Pietrobon é tomadora | `PIETROBON_CNPJ` + certificado A1 |
+| SEFAZ (a cada hora) | Todos os CT-es em que a Pietrobon é tomadora | Certificado A1 |
 
-Um arquivo enviado duas vezes é ignorado na segunda. Se a leitura der erro, o arquivo pode ser enviado de novo.
+Um arquivo enviado duas vezes é ignorado na segunda. Se nada for aproveitado do arquivo (erro ou PDF não reconhecido), ele pode ser enviado de novo.
+
+### Leitura de PDF
+
+Os PDFs são lidos pelo próprio servidor, sem serviço pago. O texto do PDF é extraído e o sistema procura:
+- **Boleto:** a linha digitável. Valor e vencimento saem dela, de forma exata, e os dígitos verificadores são conferidos. Beneficiário e CNPJ são lidos do texto.
+- **Fatura:** número, emissão, vencimento, valor total, transportadora (pelo CNPJ) e cada CT-e cobrado com seu valor (por "CT-e 12345", "CTRC 12345" ou pela chave de 44 números).
+- **DACTE:** a chave de acesso. O DACTE só é usado para avisar se falta o XML, porque o XML traz os dados completos.
+
+Quando algum dado não é encontrado, o resultado do envio mostra "confira", e a fatura pode ser corrigida na tela. PDFs escaneados (foto, sem texto) precisam ser digitados.
+
+Opcional: com `ANTHROPIC_API_KEY` configurada, a leitura passa a usar IA, que entende qualquer formato e também separa as cobranças avulsas da fatura. A leitura própria continua como reserva.
 
 ## O que é conferido
 
@@ -22,7 +33,7 @@ Um arquivo enviado duas vezes é ignorado na segunda. Se a leitura der erro, o a
 - **Valor da mercadoria:** valor no CT-e maior que o das notas, o que infla o ad valorem e o GRIS.
 - **Duplicidade:** a mesma NF-e em dois CT-es da mesma transportadora.
 - **CT-e complementar:** cobrança adicional sobre um CT-e já emitido.
-- **Tomador:** frete em que a Pietrobon não é a tomadora (frete FOB do cliente). Só é conferido se `PIETROBON_CNPJ` estiver configurado.
+- **Tomador:** frete em que a Pietrobon não é a tomadora (frete FOB do cliente).
 
 **Fatura**
 - O valor é maior que a soma dos CT-es e das cobranças avulsas.
@@ -41,7 +52,7 @@ Um arquivo enviado duas vezes é ignorado na segunda. Se a leitura der erro, o a
 
 Cada divergência pode ficar **aberta**, **contestada** ou **aceita**. Quando o problema some (por exemplo, a transportadora manda o CT-e corrigido), ela vira **resolvida** sozinha.
 
-Entre 8h e 19h, uma vez por dia, as divergências novas são enviadas por e-mail (Brevo) e por notificação push.
+Entre 8h e 19h, uma vez por dia, as divergências novas são enviadas por e-mail (Brevo) e por notificação push. Os e-mails do Hub só vão para export@, export2@, export3@ e joaoantonio@pietrobon.com.br (lista fixa em `src/servicos/notificacoes.js`).
 
 ## Tabelas de frete
 
@@ -57,9 +68,9 @@ Filiais com o mesmo CNPJ raiz (os 8 primeiros números) contam como a mesma tran
 
 | Variável | Para quê | Exemplo |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Ler faturas e boletos em PDF | `sk-ant-...` |
+| `ANTHROPIC_API_KEY` | (opcional, pago) leitura de PDF com IA | `sk-ant-...` |
 | `ANTHROPIC_MODEL` | (opcional) modelo usado na leitura | `claude-sonnet-5-5` |
-| `PIETROBON_CNPJ` | CNPJ da Pietrobon, só números | `76543210000155` |
+| `PIETROBON_CNPJ` | (opcional) CNPJ da Pietrobon, só números. Padrão: 97580260000115 | `97580260000115` |
 | `FRETES_IMAP_HOST` | Servidor IMAP do e-mail de fretes | `imap.gmail.com` |
 | `FRETES_IMAP_PORTA` | (opcional) porta | `993` |
 | `FRETES_IMAP_USUARIO` | E-mail | `fretes.pietrobon@gmail.com` |
@@ -68,8 +79,7 @@ Filiais com o mesmo CNPJ raiz (os 8 primeiros números) contam como a mesma tran
 | `FRETES_IMAP_PASTA_LIDOS` | (opcional) pasta para onde mover os e-mails já lidos | `Processados` |
 | `CERTIFICADO_A1_BASE64` | Certificado A1 (.pfx) em base64 | (texto longo) |
 | `CERTIFICADO_A1_SENHA` | Senha do certificado | |
-| `SEFAZ_UF_CODIGO` | (opcional) código IBGE da UF da Pietrobon | `41` (PR) |
-| `MODO_TESTE` | Já existe no Hub. Enquanto não for `false`, os e-mails vão só para o e-mail de teste | `false` |
+| `SEFAZ_UF_CODIGO` | (opcional) código IBGE da UF da Pietrobon. Padrão: 43 (RS) | `43` |
 
 ### E-mail
 
@@ -104,7 +114,7 @@ A consulta segue as regras de uso da SEFAZ: quando a resposta é "nenhum documen
 
 ## Onde está o código
 
-- `src/servicos/fretes/`: leitura de XML, boleto, PDF e ZIP; importação; regras e auditoria; e-mail; SEFAZ; criação das tabelas no banco.
+- `src/servicos/fretes/`: leitura de XML, boleto, PDF (`pdf-texto.js` extrai o texto, `leitura-pdf-local.js` acha os campos) e ZIP; importação; regras e auditoria; e-mail; SEFAZ; criação das tabelas no banco.
 - `src/rotas/fretes.js`: API `/api/fretes/*`.
 - `src/rotinas/fretes.js`: ciclo de hora em hora (e-mail → SEFAZ → auditoria → alerta diário).
 - `publico/HTML|JS/fretes/`: telas.

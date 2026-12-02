@@ -7,7 +7,8 @@ const {
   calcularPelaTabela,
   analisarComponentes,
   taxaPermitida,
-  classificarComponente
+  classificarComponente,
+  cnpjPietrobon
 } = require('./regras')
 
 const json = (v, padrao) => {
@@ -569,7 +570,7 @@ async function auditarTudo() {
     for (const [faturaId, boletoId] of vincularBoletos(dados)) {
       await banco.query('UPDATE frete_boletos SET fatura_id = ? WHERE id = ? AND fatura_id IS NULL', [faturaId, boletoId])
     }
-    const divergencias = calcularDivergencias(dados, { cnpjPietrobon: process.env.PIETROBON_CNPJ })
+    const divergencias = calcularDivergencias(dados, { cnpjPietrobon: cnpjPietrobon() })
     const [existentes] = await banco.query('SELECT chave FROM frete_divergencias')
     const jaExistiam = new Set(existentes.map((e) => e.chave))
     let novas = 0

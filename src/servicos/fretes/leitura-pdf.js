@@ -1,3 +1,5 @@
+const { lerPdfLocal } = require('./leitura-pdf-local')
+
 const CHAVE_API = () => process.env.ANTHROPIC_API_KEY
 const MODELO = () => process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5'
 
@@ -51,13 +53,25 @@ function extrairJson(texto) {
 }
 
 function pdfDisponivel() {
+  return true
+}
+
+function leituraComIa() {
   return !!CHAVE_API()
 }
 
-async function lerPdf(base64) {
-  if (!CHAVE_API()) {
-    throw new Error('Leitura de PDF desligada: configure ANTHROPIC_API_KEY no Railway, ou cadastre a fatura/boleto manualmente.')
+async function lerPdf(base64, nomeArquivo, buffer) {
+  if (CHAVE_API()) {
+    try {
+      return await lerPdfComIa(base64)
+    } catch (e) {
+      console.error('Leitura de PDF com IA falhou, usando leitura local:', e.message)
+    }
   }
+  return lerPdfLocal(buffer || Buffer.from(base64, 'base64'), nomeArquivo)
+}
+
+async function lerPdfComIa(base64) {
   const resposta = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -92,4 +106,4 @@ async function lerPdf(base64) {
   return Array.isArray(dados.documentos) ? dados.documentos : []
 }
 
-module.exports = { lerPdf, pdfDisponivel, extrairJson }
+module.exports = { lerPdf, pdfDisponivel, leituraComIa, extrairJson }
