@@ -1,4 +1,5 @@
 const { banco } = require('../config/banco')
+const { prepararFretes } = require('./fretes/estrutura')
 
 async function colunaExiste(tabela, coluna) {
   const [rows] = await banco.query(`SHOW COLUMNS FROM \`${tabela}\` LIKE ?`, [coluna])
@@ -141,6 +142,12 @@ async function prepararBanco() {
     console.log('Estrutura do banco conferida.')
   } catch (e) {
     console.error('Erro ao preparar o banco:', e.message)
+  }
+  try {
+    await prepararFretes()
+    console.log('Tabelas da auditoria de fretes conferidas.')
+  } catch (e) {
+    console.error('Erro ao preparar as tabelas de fretes:', e.message)
   }
 }
 

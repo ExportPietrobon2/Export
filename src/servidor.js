@@ -1,6 +1,7 @@
 const express = require('express')
 const path = require('path')
 const { prepararBanco } = require('./servicos/estrutura-banco')
+const { iniciarRotinasFretes } = require('./rotinas/fretes')
 
 const app = express()
 app.use(express.json({ limit: '20mb' }))
@@ -42,6 +43,9 @@ app.use(require('./rotas/custos-importacao'))
 app.use(require('./rotas/checklist'))
 app.use(require('./rotas/lot-code-list'))
 app.use(require('./rotas/tarefas'))
+app.use(require('./rotas/fretes'))
+
+app.use('/api', (req, res) => res.status(404).json({ erro: 'Rota não encontrada.' }))
 
 app.get('*', (req, res) => {
   res.sendFile(path.join(PASTA_PUBLICA, 'index.html'))
@@ -62,4 +66,5 @@ process.on('uncaughtException', (err) => {
 const PORTA = process.env.PORT || 8080
 prepararBanco().finally(() => {
   app.listen(PORTA, '0.0.0.0', () => console.log(`Servidor rodando na porta ${PORTA}`))
+  iniciarRotinasFretes()
 })

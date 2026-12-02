@@ -121,3 +121,9 @@
 #menu-principal a[href$='tarefas.html']::before {
   content: '📌';
 }
+#menu-principal a[href$='auditoria.html']::before {
+  content: '🚚';
+}
+#menu-principal a[href$='tabelas-frete.html']::before {
+  content: '📋';
+}

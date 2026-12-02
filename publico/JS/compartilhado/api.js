@@ -126,5 +126,42 @@ export const api = {
     criar: (dados) => requisitar('POST', '/api/lot-code-list', dados),
     editar: (id, dados) => requisitar('PUT', `/api/lot-code-list/${id}`, dados),
     excluir: (id) => requisitar('DELETE', `/api/lot-code-list/${id}`)
+  },
+
+  fretes: {
+    resumo: () => requisitar('GET', '/api/fretes/resumo'),
+    divergencias: (status) => requisitar('GET', `/api/fretes/divergencias?status=${encodeURIComponent(status || 'pendentes')}`),
+    editarDivergencia: (id, dados) => requisitar('PATCH', `/api/fretes/divergencias/${id}`, dados),
+    enviarArquivo: (nome, conteudo) => requisitar('POST', '/api/fretes/arquivos', { nome, conteudo }),
+    reauditar: () => requisitar('POST', '/api/fretes/reauditar'),
+    ctes: (filtros) => requisitar('GET', '/api/fretes/ctes?' + new URLSearchParams(filtros || {}).toString()),
+    cte: (id) => requisitar('GET', `/api/fretes/ctes/${id}`),
+    excluirCte: (id) => requisitar('DELETE', `/api/fretes/ctes/${id}`),
+    faturas: () => requisitar('GET', '/api/fretes/faturas'),
+    fatura: (id) => requisitar('GET', `/api/fretes/faturas/${id}`),
+    criarFatura: (dados) => requisitar('POST', '/api/fretes/faturas', dados),
+    editarFatura: (id, dados) => requisitar('PATCH', `/api/fretes/faturas/${id}`, dados),
+    excluirFatura: (id) => requisitar('DELETE', `/api/fretes/faturas/${id}`),
+    boletos: () => requisitar('GET', '/api/fretes/boletos'),
+    lerBoleto: (linha) => requisitar('POST', '/api/fretes/boletos/ler', { linha }),
+    criarBoleto: (dados) => requisitar('POST', '/api/fretes/boletos', dados),
+    editarBoleto: (id, dados) => requisitar('PATCH', `/api/fretes/boletos/${id}`, dados),
+    excluirBoleto: (id) => requisitar('DELETE', `/api/fretes/boletos/${id}`),
+    anexos: () => requisitar('GET', '/api/fretes/anexos'),
+    baixarAnexo: (id) =>
+      fetch(`/api/fretes/anexos/${id}`, { headers: { Authorization: `Bearer ${obterToken()}` } }).then((r) =>
+        r.ok ? r.blob() : null
+      ),
+    transportadoras: () => requisitar('GET', '/api/fretes/transportadoras'),
+    criarTransportadora: (dados) => requisitar('POST', '/api/fretes/transportadoras', dados),
+    editarTransportadora: (id, dados) => requisitar('PATCH', `/api/fretes/transportadoras/${id}`, dados),
+    tabelasDa: (id) => requisitar('GET', `/api/fretes/transportadoras/${id}/tabelas`),
+    criarTabela: (dados) => requisitar('POST', '/api/fretes/tabelas', dados),
+    editarTabela: (id, dados) => requisitar('PATCH', `/api/fretes/tabelas/${id}`, dados),
+    excluirTabela: (id) => requisitar('DELETE', `/api/fretes/tabelas/${id}`),
+    criarTaxa: (dados) => requisitar('POST', '/api/fretes/taxas', dados),
+    excluirTaxa: (id) => requisitar('DELETE', `/api/fretes/taxas/${id}`),
+    automacao: () => requisitar('GET', '/api/fretes/automacao'),
+    executarAutomacao: () => requisitar('POST', '/api/fretes/automacao/executar')
   }
 }

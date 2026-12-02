@@ -24,6 +24,22 @@ async function carregarBadgesPendencias() {
   } catch (_) {}
 }
 
+async function carregarBadgeFretes() {
+  try {
+    const r = await api.fretes.resumo()
+    if (!r || r.erro || !r.divergencias) return
+    const qtd = Number(r.divergencias.abertas) || 0
+    if (!qtd) return
+    const link = document.querySelector('#menu-principal a[href="/HTML/fretes/auditoria.html"]')
+    if (!link) return
+    const badge = document.createElement('span')
+    badge.className = 'badge rounded-pill bg-danger ms-2'
+    badge.style.fontSize = '0.68rem'
+    badge.textContent = qtd
+    link.appendChild(badge)
+  } catch (_) {}
+}
+
 async function registrarNotificacaoPush() {
   try {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false
@@ -86,6 +102,13 @@ export function montarCabecalho() {
         { href: '/HTML/financeiro/mensal-contabil.html', texto: 'Faturamento (NF-e)' },
         { href: '/HTML/financeiro/fechamento-contabil.html', texto: 'Fechamento contábil' },
         { href: '/HTML/financeiro/cadastros.html', texto: 'Clientes e fornecedores' }
+      ]
+    },
+    {
+      titulo: 'Fretes',
+      itens: [
+        { href: '/HTML/fretes/auditoria.html', texto: 'Auditoria de fretes' },
+        { href: '/HTML/fretes/tabelas-frete.html', texto: 'Transportadoras e tabelas' }
       ]
     },
     {
@@ -159,6 +182,7 @@ export function montarCabecalho() {
   })
 
   carregarBadgesPendencias()
+  carregarBadgeFretes()
   iniciarRecolhiveis()
 
   const btnNotificacao = document.getElementById('btn-notificacao')

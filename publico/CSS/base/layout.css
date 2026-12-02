@@ -64,6 +64,12 @@ body[data-pagina='conferencia-nfse.html'] .page-header-icon::before {
 body[data-pagina='tarefas.html'] .page-header-icon::before {
   content: '📌';
 }
+body[data-pagina='auditoria.html'] .page-header-icon::before {
+  content: '🚚';
+}
+body[data-pagina='tabelas-frete.html'] .page-header-icon::before {
+  content: '📋';
+}
 
 .page-header-texto {
   flex: 1;
