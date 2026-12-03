@@ -759,7 +759,7 @@ function renderAutomacao(a) {
       </div>
       <div class="fr-status">
         <h3>Caixa de e-mail ${estado(a.email.ativo)}</h3>
-        <p class="mb-1">${a.email.ativo ? `Lendo <strong>${esc(a.email.conta)}</strong> a cada hora. Anexos XML, PDF e ZIP são importados.` : 'Peça às transportadoras para mandarem CT-e, fatura e boleto para um e-mail só, e configure <code>FRETES_IMAP_*</code> no Railway.'}</p>
+        <p class="mb-1">${a.email.ativo ? `Lendo <strong>${esc(a.email.conta)}</strong> a cada hora. Só os e-mails de frete são abertos, e nada é marcado como lido nem movido.` : 'Peça às transportadoras para mandarem CT-e, fatura e boleto para um e-mail só, e configure <code>FRETES_IMAP_*</code> no Railway.'}</p>
         <p class="texto-sub mb-0">Última leitura: ${dataHora(a.email.ultima)}${a.email.resultado ? ` · ${res(a.email.resultado)}` : ''}</p>
         ${a.email.erro ? `<p class="text-danger small mb-0 mt-1">${esc(a.email.erro)}</p>` : ''}
       </div>
@@ -771,9 +771,9 @@ function renderAutomacao(a) {
         ${a.sefaz.erro ? `<p class="text-danger small mb-0 mt-1">${esc(a.sefaz.erro)}</p>` : ''}
       </div>
       <div class="fr-status">
-        <h3>Alertas diários</h3>
-        <p class="mb-1">Entre 8h e 19h, as divergências novas vão por e-mail (Brevo) e notificação no celular, uma vez por dia.</p>
-        <p class="texto-sub mb-0">Último ciclo completo: ${dataHora(a.ciclo)}${a.cnpj_pietrobon ? '' : ' · Dica: configure <code>PIETROBON_CNPJ</code> para alertar CT-es em que a Pietrobon não é a tomadora.'}</p>
+        <h3>Alertas diários ${estado(a.alertas && a.alertas.ativo)}</h3>
+        <p class="mb-1">${a.alertas && a.alertas.ativo ? 'Entre 8h e 19h, as divergências novas vão por e-mail e notificação no celular, uma vez por dia.' : 'Nenhum e-mail ou notificação de fretes é enviado. As divergências aparecem só nesta tela. Para ligar, crie <code>FRETES_ALERTAS</code> = <code>ligado</code> no Railway.'}</p>
+        <p class="texto-sub mb-0">Último ciclo completo: ${dataHora(a.ciclo)}</p>
       </div>
     </div>
     <div class="d-flex gap-2 mt-3">

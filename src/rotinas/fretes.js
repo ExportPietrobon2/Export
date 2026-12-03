@@ -21,7 +21,10 @@ function horaEmSaoPaulo() {
   )
 }
 
+const alertasLigados = () => String(process.env.FRETES_ALERTAS || '').toLowerCase() === 'ligado'
+
 async function notificarDivergencias() {
+  if (!alertasLigados()) return
   const hora = horaEmSaoPaulo()
   if (hora < 8 || hora >= 19) return
   const [lista] = await banco.query(
@@ -101,4 +104,4 @@ function iniciarRotinasFretes() {
   setInterval(() => cicloFretes().catch(() => {}), UMA_HORA)
 }
 
-module.exports = { iniciarRotinasFretes, cicloFretes, notificarDivergencias }
+module.exports = { iniciarRotinasFretes, cicloFretes, notificarDivergencias, alertasLigados }

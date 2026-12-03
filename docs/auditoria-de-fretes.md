@@ -8,7 +8,7 @@ A tela **Auditoria de fretes** (menu → Fretes) confere sozinha os CT-es, as fa
 |---|---|---|
 | Arrastar arquivos na tela | XML de CT-e e de NF-e, PDF de fatura, boleto e DACTE, ZIP com vários arquivos | Nada |
 | Digitar | Fatura (número, valor e CT-es) ou boleto (linha digitável) | Nada |
-| Caixa de e-mail (a cada hora) | Anexos XML, PDF e ZIP dos e-mails não lidos | `FRETES_IMAP_*` |
+| Caixa de e-mail (a cada hora) | Anexos XML, PDF e ZIP dos e-mails de frete que chegarem | `FRETES_IMAP_*` |
 | SEFAZ (a cada hora) | Todos os CT-es em que a Pietrobon é tomadora | Certificado A1 |
 
 Um arquivo enviado duas vezes é ignorado na segunda. Se nada for aproveitado do arquivo (erro ou PDF não reconhecido), ele pode ser enviado de novo.
@@ -52,7 +52,7 @@ Opcional: com `ANTHROPIC_API_KEY` configurada, a leitura passa a usar IA, que en
 
 Cada divergência pode ficar **aberta**, **contestada** ou **aceita**. Quando o problema some (por exemplo, a transportadora manda o CT-e corrigido), ela vira **resolvida** sozinha.
 
-Entre 8h e 19h, uma vez por dia, as divergências novas são enviadas por e-mail (Brevo) e por notificação push. Os e-mails do Hub só vão para export@, export2@, export3@ e joaoantonio@pietrobon.com.br (lista fixa em `src/servicos/notificacoes.js`).
+Alertas: vêm **desligados**. Com `FRETES_ALERTAS` = `ligado` no Railway, entre 8h e 19h, uma vez por dia, as divergências novas são enviadas por e-mail (Brevo) e por notificação push. Os e-mails do Hub só vão para export@, export2@, export3@ e joaoantonio@pietrobon.com.br (lista fixa em `src/servicos/notificacoes.js`).
 
 ## Tabelas de frete
 
@@ -76,16 +76,26 @@ Filiais com o mesmo CNPJ raiz (os 8 primeiros números) contam como a mesma tran
 | `FRETES_IMAP_USUARIO` | E-mail | `fretes.pietrobon@gmail.com` |
 | `FRETES_IMAP_SENHA` | Senha de app do e-mail | `abcd efgh ijkl mnop` |
 | `FRETES_IMAP_PASTA` | (opcional) pasta lida | `INBOX` |
-| `FRETES_IMAP_PASTA_LIDOS` | (opcional) pasta para onde mover os e-mails já lidos | `Processados` |
+| `FRETES_IMAP_DIAS` | (opcional) quantos dias para trás olhar na primeira leitura. Padrão: 3 | `7` |
 | `CERTIFICADO_A1_BASE64` | Certificado A1 (.pfx) em base64 | (texto longo) |
 | `CERTIFICADO_A1_SENHA` | Senha do certificado | |
+| `FRETES_ALERTAS` | (opcional) `ligado` para enviar o resumo diário de divergências por e-mail e push. Padrão: desligado | `ligado` |
 | `SEFAZ_UF_CODIGO` | (opcional) código IBGE da UF da Pietrobon. Padrão: 43 (RS) | `43` |
 
 ### E-mail
 
-- Use uma conta só para fretes e peça às transportadoras que mandem CT-e, fatura e boleto para ela. Outra opção é criar uma regra que encaminhe esses e-mails para a conta.
-- **Gmail:** ative a verificação em duas etapas e crie uma "senha de app" (Conta Google → Segurança → Senhas de app). Host `imap.gmail.com`.
-- **Microsoft 365 / Outlook corporativo:** em geral não aceita IMAP com senha comum. A saída mais simples é encaminhar os e-mails para uma conta Gmail dedicada.
+Pode ser a própria caixa de trabalho (por exemplo export2@pietrobon.com.br) ou uma conta só para fretes.
+
+- O sistema **não marca nada como lido, não move e não apaga** e-mails. Ele guarda o último e-mail visto e, a cada hora, olha só os que chegaram depois.
+- Na primeira vez, olha os e-mails dos últimos 3 dias (`FRETES_IMAP_DIAS` muda isso).
+- Só abre e-mails **de frete**, ou seja, os que têm anexo XML, PDF ou ZIP e mais pelo menos uma destas condições:
+  - o assunto ou o nome do anexo fala em CT-e, DACTE, conhecimento, fatura, boleto, duplicata, frete ou cobrança;
+  - o anexo é um XML;
+  - o remetente é um e-mail (ou domínio) cadastrado na transportadora, em "Transportadoras e tabelas".
+- PDF que não traz CT-e nem boleto não vira fatura. Isso evita que invoices comerciais virem faturas de frete.
+- Conta de hospedagem com POP/IMAP (Locaweb, KingHost, HostGator etc.): use o servidor IMAP do provedor, porta 993, e o e-mail e a senha da conta. Se o Outlook usa POP, confirme que ele está configurado para "deixar uma cópia das mensagens no servidor".
+- **Gmail:** crie uma "senha de app" (Conta Google → Segurança). Host `imap.gmail.com`.
+- **Microsoft 365:** em geral não aceita IMAP com senha comum. Nesse caso, encaminhe os e-mails para uma conta Gmail dedicada.
 
 ### Certificado A1 (Windows / PowerShell)
 

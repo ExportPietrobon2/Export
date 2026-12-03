@@ -174,10 +174,10 @@ function formTransportadora(t) {
     <div class="row g-2">
       <div class="col-12"><label class="form-label">Nome</label><input id="t-nome" class="form-control form-control-sm" value="${esc(t?.nome || '')}"></div>
       <div class="col-6"><label class="form-label">CNPJ</label><input id="t-cnpj" class="form-control form-control-sm" value="${esc(t?.cnpj || '')}"></div>
-      <div class="col-6"><label class="form-label">E-mail de cobrança</label><input id="t-email" class="form-control form-control-sm" value="${esc(t?.email || '')}"></div>
+      <div class="col-6"><label class="form-label">E-mails da transportadora</label><input id="t-email" class="form-control form-control-sm" value="${esc(t?.email || '')}"></div>
       <div class="col-12"><label class="form-label">Observações</label><input id="t-obs" class="form-control form-control-sm" value="${esc(t?.obs || '')}"></div>
     </div>
-    <div class="texto-sub mt-2">Filiais com o mesmo CNPJ raiz (8 primeiros números) contam como a mesma transportadora.</div>
+    <div class="texto-sub mt-2">Filiais com o mesmo CNPJ raiz (8 primeiros números) contam como a mesma transportadora. Nos e-mails, pode separar vários por vírgula: anexos vindos desses endereços (ou do mesmo domínio) são sempre lidos pela caixa de e-mail.</div>
     <div class="d-flex gap-2 mt-4">
       <button class="btn btn-ok-grande" id="t-salvar">${t ? 'Salvar' : 'Cadastrar'}</button>
       ${t ? `<button class="btn btn-outline-secondary" id="t-ativo">${t.ativo ? 'Desativar' : 'Reativar'}</button>` : ''}

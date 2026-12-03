@@ -172,7 +172,7 @@ function extrairDocumentos(texto, nomeArquivo) {
     }
   }
 
-  const pareceFatura = /FATURA|DUPLICATA|INVOICE|DEMONSTRATIVO/i.test(tudo) || ctes.length > 0
+  const pareceFatura = (ctes.length > 0 || boletos.length > 0) && (/FATURA|DUPLICATA|INVOICE|DEMONSTRATIVO/i.test(tudo) || ctes.length > 0)
   if (pareceFatura) {
     const avisos = []
     let numero = null

@@ -8,7 +8,7 @@ const { lerConfig } = require('../servicos/fretes/estrutura')
 const { configuracaoEmail } = require('../servicos/fretes/caixa-email')
 const { configuracaoSefaz } = require('../servicos/fretes/sefaz-cte')
 const { leituraComIa } = require('../servicos/fretes/leitura-pdf')
-const { cicloFretes } = require('../rotinas/fretes')
+const { cicloFretes, alertasLigados } = require('../rotinas/fretes')
 const { raizCnpj } = require('../servicos/fretes/regras')
 
 const rotas = express.Router()
@@ -650,6 +650,7 @@ rotas.get(
         resultado: json(await ler('sefaz_ultimo_resultado'), null)
       },
       cnpj_pietrobon: true,
+      alertas: { ativo: alertasLigados() },
       ciclo: await ler('ciclo_ultima_execucao')
     })
   })
