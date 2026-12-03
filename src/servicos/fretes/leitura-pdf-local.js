@@ -70,6 +70,30 @@ function chavesCte(linha) {
   return achadas
 }
 
+const MOEDAS = 'BRL|USD|EUR|GBP|CNY|R\\$|US\\$'
+
+function linhaDeTaxa(linha) {
+  const l = String(linha || '').trim()
+  if (/^(SUB)?TOTAL\b/i.test(l)) return null
+  const fim = new RegExp(`R\\$\\s*(\\d{1,3}(?:\\.\\d{3})*,\\d{2})$`).exec(l)
+  if (!fim) return null
+  const primeiraMoeda = new RegExp(`\\s(${MOEDAS})\\s*\\d`).exec(l)
+  if (!primeiraMoeda) return null
+  const descricao = l.slice(0, primeiraMoeda.index).replace(/[\s:;-]+$/, '').trim()
+  if (descricao.length < 2 || /^\d/.test(descricao)) return null
+  const meio = l.slice(primeiraMoeda.index, fim.index)
+  const moeda = primeiraMoeda[1].replace('R$', 'BRL').replace('US$', 'USD')
+  const valores = [...meio.matchAll(/(\d{1,3}(?:\.\d{3})*,\d{2})(?![\d])/g)].map((m) => dinheiro(m[1]))
+  const fatorM = /\s(\d{1,2},\d{3,6})\s/.exec(meio + ' ')
+  return {
+    descricao: descricao.slice(0, 200),
+    valor: dinheiro(fim[1]),
+    moeda,
+    valor_moeda: valores.length ? valores[valores.length - 1] : null,
+    fator: fatorM ? dinheiro(fatorM[1]) : moeda === 'BRL' ? 1 : null
+  }
+}
+
 function depoisDoRotulo(linhas, rotulo, extrair, alcance = 2) {
   for (let i = 0; i < linhas.length; i++) {
     const m = rotulo.exec(linhas[i])
@@ -86,6 +110,10 @@ function depoisDoRotulo(linhas, rotulo, extrair, alcance = 2) {
 }
 
 function nomeDaEmpresa(linhas, cnpj) {
+  for (const l of linhas) {
+    const m = /Raz[aã]o\s+Social\s*:?\s*(.+)$/i.exec(l)
+    if (m && !/PIETROBON/i.test(m[1]) && m[1].trim().length > 3) return m[1].replace(/\s*CNPJ.*$/i, '').replace(/[.\s]+$/, '').trim()
+  }
   for (const l of linhas) {
     const m = /Benefici[aá]rio\s*:?\s*(.+?)\s*(?:CPF|CNPJ|\d{2}\.\d{3}\.\d{3}\/)/i.exec(l)
     if (m && m[1] && !/PIETROBON/i.test(m[1]) && m[1].length > 3) return m[1].replace(/[-–/:]+$/, '').trim()
@@ -289,6 +317,44 @@ function extrairDocumentos(texto, nomeArquivo) {
     }
   }
 
+  if (!documentos.some((d) => d.tipo === 'fatura')) {
+    const taxas = linhas.map(linhaDeTaxa).filter(Boolean)
+    const totalLinha = linhas
+      .map((l) => /^TOTAL(?:\s+GERAL|\s+A\s+PAGAR)?\s*:?\s*R?\$?\s*(\d{1,3}(?:\.\d{3})*,\d{2})\s*$/i.exec(l))
+      .find(Boolean)
+    const total = totalLinha ? dinheiro(totalLinha[1]) : null
+    const soma = taxas.reduce((acc, t) => acc + t.valor, 0)
+    const somaConfere = total != null && Math.abs(soma - total) <= Math.max(1, total * 0.002)
+    if (taxas.length >= 2 && somaConfere && cnpjBeneficiario && !ehNosso(cnpjBeneficiario)) {
+      let numero = null
+      const mNum = /(?:FATURA|INVOICE|NOTA\s+DE\s+D[EÉ]BITO|DEBIT\s+NOTE)\s*(?:N[º°o]\.?)?\s*:?\s*([A-Z]{0,4}\d[\w./-]{0,20})/i.exec(tudo)
+      if (mNum) numero = mNum[1].replace(/[.,;:]+$/, '')
+      const processo = (/PROCESSO\s*:?\s*([A-Z0-9][\w./-]{2,30})/i.exec(tudo) || [])[1] || null
+      const bl = (/\b(?:BL|HBL|MBL|AWB|BL\/AWB|B\/L)\s*:?\s*([A-Z0-9][A-Z0-9-]{5,30})/i.exec(tudo) || [])[1] || null
+      const avisos = []
+      if (!numero) {
+        numero = processo || String(nomeArquivo || 'fatura').replace(/\.pdf$/i, '').slice(0, 40)
+        avisos.push('número da fatura não encontrado, corrija o número')
+      }
+      const vencimento = (depoisDoRotulo(linhas, /VENCIMENTO|VENC\.?/i, datasDa, 1) || []).slice(-1)[0] || null
+      const emissao = (depoisDoRotulo(linhas, /EMISS[AÃ]O|\bDATA\b/i, datasDa, 0) || [])[0] || datasDa(tudo)[0] || null
+      documentos.unshift({
+        tipo: 'fatura',
+        numero,
+        data_emissao: emissao,
+        data_vencimento: vencimento,
+        valor_total: total,
+        moeda: 'BRL',
+        emitente_nome: nomeEmitente,
+        emitente_cnpj: cnpjBeneficiario,
+        referencia: [processo ? `Processo ${processo}` : null, bl ? `BL ${bl}` : null].filter(Boolean).join(' · ') || null,
+        ctes: [],
+        outras_cobrancas: taxas,
+        avisos
+      })
+    }
+  }
+
   if (!documentos.length) {
     documentos.push({
       tipo: 'outro',
@@ -305,4 +371,4 @@ function lerPdfLocal(buffer, nomeArquivo) {
   return extrairDocumentos(texto, nomeArquivo)
 }
 
-module.exports = { lerPdfLocal, extrairDocumentos, chavesCte, chaveCteValida, cnpjValido, norm }
+module.exports = { lerPdfLocal, extrairDocumentos, linhaDeTaxa, chavesCte, chaveCteValida, cnpjValido, norm }

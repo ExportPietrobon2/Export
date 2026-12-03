@@ -42,6 +42,12 @@ Opcional: com `ANTHROPIC_API_KEY` configurada, a leitura passa a usar IA, que en
 - Um CT-e foi cobrado por valor maior que o do próprio CT-e.
 - Há cobranças avulsas fora dos CT-es (estadia, armazenagem...).
 
+**Fatura de agente de carga / numerário (frete internacional)**
+- Lida a partir de PDFs com tabela de taxas (taxa, moeda, valor, câmbio, valor em R$) cuja soma bate com o total, emitidos por outra empresa com CNPJ. Exemplo: Syndex.
+- Cada taxa é conferida contra as **taxas aceitas** do agente, com valor máximo em R$ ou em USD/EUR. Taxa nova ou acima do máximo vira alerta. Enquanto o agente não tiver nenhuma taxa cadastrada, aparece um único aviso listando as taxas cobradas.
+- **Câmbio:** o fator usado na fatura é comparado com a PTAX de venda do Banco Central na data da fatura. Acima da tolerância (padrão 3%, variável `FRETES_TOLERANCIA_CAMBIO_PCT`), vira alerta com a diferença em R$.
+- **Mesmo embarque:** duas faturas do mesmo agente com o mesmo BL (ou processo) geram aviso de possível cobrança repetida.
+
 **Boleto**
 - Os dígitos verificadores da linha digitável não conferem (erro ou adulteração).
 - O valor impresso é diferente do valor do código de barras.
@@ -75,6 +81,7 @@ Filiais com o mesmo CNPJ raiz (os 8 primeiros números) contam como a mesma tran
 | `FRETES_IMAP_USUARIO` | E-mail | `fretes.pietrobon@gmail.com` |
 | `FRETES_IMAP_SENHA` | Senha de app do e-mail | `abcd efgh ijkl mnop` |
 | `FRETES_IMAP_PASTA` | (opcional) pasta lida | `INBOX` |
+| `FRETES_TOLERANCIA_CAMBIO_PCT` | (opcional) quanto o câmbio da fatura pode passar da PTAX sem alerta. Padrão: 3 | `2` |
 | `FRETES_IMAP_DIAS` | (opcional) quantos dias para trás olhar na primeira leitura. Padrão: 3 | `7` |
 
 ### E-mail

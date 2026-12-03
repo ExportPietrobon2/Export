@@ -514,6 +514,17 @@ async function abrirFatura(id) {
     <div class="fr-secao mt-0">Divergências</div>
     ${pendentes.length ? pendentes.map((d) => blocoDivergencia(d, true)).join('') : '<div class="texto-sub mb-2">Nenhuma divergência nesta fatura, nos CT-es dela ou no boleto.</div>'}
 
+    ${f.referencia || f.cambio_fatura ? `<dl class="fr-dados">
+      ${f.referencia ? `<div><dt>Embarque</dt><dd>${esc(f.referencia)}</dd></div>` : ''}
+      ${f.cambio_fatura ? `<div><dt>Câmbio da fatura / PTAX</dt><dd>${num(f.cambio_fatura, 4)} / ${f.cambio_ptax ? `${num(f.cambio_ptax, 4)} <span class="texto-sub">(${dBR(f.cambio_data)})</span>` : 'PTAX indisponível'}</dd></div>` : ''}
+    </dl>` : ''}
+
+    ${f.outras_cobrancas && f.outras_cobrancas.length ? `<div class="fr-secao">Taxas cobradas</div>
+    <table class="fr-mini"><thead><tr><th>Taxa</th><th class="num">Moeda</th><th class="num">Valor R$</th></tr></thead><tbody>
+      ${f.outras_cobrancas.map((o) => `<tr><td>${esc(o.descricao)}</td><td class="num">${o.moeda ? `${esc(o.moeda)} ${num(o.valor_moeda)}` : 'BRL'}</td><td class="num">${brl(o.valor)}</td></tr>`).join('')}
+      <tr><td colspan="2" class="texto-forte">Total</td><td class="num texto-forte">${brl(f.outras_cobrancas.reduce((s, o) => s + Number(o.valor || 0), 0))}</td></tr>
+    </tbody></table>` : ''}
+
     <div class="fr-secao">CT-es da fatura</div>
     ${
       r.itens.length

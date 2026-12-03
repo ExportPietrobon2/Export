@@ -34,15 +34,21 @@ const NOMES_CLASSE = {
   extra: 'Extra'
 }
 
-function taxaPermitida(nome, valor, permitidas) {
+function taxaPermitida(nome, valor, permitidas, extra = {}) {
   const n = norm(nome)
-  const regra = (permitidas || []).find((t) => {
-    const p = norm(t.nome)
-    return p && (n.includes(p) || p.includes(n))
-  })
+  const regra = (permitidas || [])
+    .filter((t) => {
+      const p = norm(t.nome)
+      return p && (n.includes(p) || p.includes(n))
+    })
+    .sort((a, b) => norm(b.nome).length - norm(a.nome).length)[0]
   if (!regra) return { permitida: false }
-  if (regra.valor_maximo != null && Number(valor) > Number(regra.valor_maximo) + 0.009) {
-    return { permitida: false, acimaDoMaximo: true, maximo: Number(regra.valor_maximo) }
+  if (regra.valor_maximo == null) return { permitida: true }
+  const moedaRegra = String(regra.moeda || 'BRL').toUpperCase()
+  const usarMoeda = moedaRegra !== 'BRL' && String(extra.moeda || '').toUpperCase() === moedaRegra && extra.valor_moeda != null
+  const comparado = usarMoeda ? Number(extra.valor_moeda) : Number(valor)
+  if (comparado > Number(regra.valor_maximo) + 0.009) {
+    return { permitida: false, acimaDoMaximo: true, maximo: Number(regra.valor_maximo), moeda: usarMoeda ? moedaRegra : 'BRL', comparado }
   }
   return { permitida: true }
 }

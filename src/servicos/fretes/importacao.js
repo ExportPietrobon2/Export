@@ -6,6 +6,7 @@ const { lerPdf } = require('./leitura-pdf')
 const { lerZip } = require('./zip')
 const { norm, raizCnpj, arred } = require('./regras')
 const { lerConfig, gravarConfig } = require('./estrutura')
+const { ptaxVenda } = require('./ptax')
 
 const TAMANHO_MAXIMO = 15 * 1024 * 1024
 
@@ -123,14 +124,47 @@ async function aplicarEvento(xml) {
   return { tipo: 'evento', texto: `Cancelamento do CT-e ${e.chave.slice(25, 34).replace(/^0+/, '')} registrado` }
 }
 
+function limparOutras(lista) {
+  return (Array.isArray(lista) ? lista : [])
+    .map((o) => {
+      const item = { descricao: String(o.descricao || 'Cobrança').slice(0, 200), valor: numeroOuNulo(o.valor) || 0 }
+      const moeda = String(o.moeda || '').toUpperCase().slice(0, 3)
+      if (moeda && moeda !== 'BRL') {
+        item.moeda = moeda
+        if (numeroOuNulo(o.valor_moeda) != null) item.valor_moeda = numeroOuNulo(o.valor_moeda)
+        if (numeroOuNulo(o.fator) != null) item.fator = numeroOuNulo(o.fator)
+      }
+      return item
+    })
+    .filter((o) => o.valor)
+}
+
+async function cambioDasCobrancas(outras, emissao) {
+  const fatores = {}
+  for (const o of outras) {
+    if (o.moeda && o.moeda !== 'BRL' && Number(o.fator) > 1) {
+      const k = `${o.moeda}|${o.fator}`
+      fatores[k] = (fatores[k] || 0) + 1
+    }
+  }
+  const maisComum = Object.entries(fatores).sort((a, b) => b[1] - a[1])[0]
+  if (!maisComum) return { cambio_fatura: null, cambio_ptax: null, cambio_data: null }
+  const [moeda, fator] = maisComum[0].split('|')
+  const ptax = await ptaxVenda(emissao, moeda)
+  return {
+    cambio_fatura: Number(fator),
+    cambio_ptax: ptax ? ptax.taxa : null,
+    cambio_data: ptax ? ptax.data : null
+  }
+}
+
 async function gravarFatura(doc, origem, anexoId) {
   const numero = String(doc.numero || '').trim().slice(0, 60)
   if (!numero) throw new Error('Fatura sem número.')
   const transportadoraId =
     doc.transportadora_id || (await garantirTransportadora({ cnpj: doc.emitente_cnpj, nome: doc.emitente_nome }))
-  const outras = (doc.outras_cobrancas || [])
-    .map((o) => ({ descricao: String(o.descricao || 'Cobrança').slice(0, 200), valor: numeroOuNulo(o.valor) || 0 }))
-    .filter((o) => o.valor)
+  const outras = limparOutras(doc.outras_cobrancas)
+  const cambio = await cambioDasCobrancas(outras, dataOuNulo(doc.data_emissao || doc.emissao))
   const campos = {
     transportadora_id: transportadoraId,
     numero,
@@ -140,7 +174,9 @@ async function gravarFatura(doc, origem, anexoId) {
     moeda: String(doc.moeda || 'BRL').toUpperCase().slice(0, 3),
     emitente_nome: doc.emitente_nome ? String(doc.emitente_nome).slice(0, 200) : null,
     emitente_cnpj: somenteDigitos(doc.emitente_cnpj) || null,
-    outras_cobrancas: JSON.stringify(outras)
+    outras_cobrancas: JSON.stringify(outras),
+    referencia: doc.referencia ? String(doc.referencia).slice(0, 160) : null,
+    ...cambio
   }
   const [[existe]] = await banco.query(
     'SELECT id FROM frete_faturas WHERE numero = ? AND (transportadora_id <=> ?)',
@@ -171,7 +207,7 @@ async function gravarFatura(doc, origem, anexoId) {
     tipo: 'fatura',
     id,
     novo: !existe,
-    texto: `Fatura ${numero} · ${campos.emitente_nome || ''} · ${campos.moeda} ${campos.valor.toFixed(2).replace('.', ',')} · ${itens.length} CT-e(s)`
+    texto: `Fatura ${numero} · ${campos.emitente_nome || ''} · ${campos.moeda} ${campos.valor.toFixed(2).replace('.', ',')} · ${itens.length || !outras.length ? `${itens.length} CT-e(s)` : `${outras.length} taxa(s)`}`
   }
 }
 
@@ -353,6 +389,7 @@ async function processarArquivo({ nome, buffer, origem = 'upload', remetente, as
 
 module.exports = {
   processarArquivo,
+  limparOutras,
   gravarFatura,
   gravarBoleto,
   gravarCte,

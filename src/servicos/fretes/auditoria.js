@@ -310,7 +310,7 @@ function calcularDivergencias(dados, opcoes = {}) {
     const outras = f.outras_cobrancas || []
     const somaOutras = outras.reduce((s, o) => s + (Number(o.valor) || 0), 0)
 
-    if (!itens.length) {
+    if (!itens.length && !outras.length) {
       add({
         chave: `fat:${f.id}:sem_itens`,
         tipo: 'fatura_sem_itens',
@@ -386,7 +386,7 @@ function calcularDivergencias(dados, opcoes = {}) {
     }
 
     const somaEsperada = arred((todosAchados ? somaCtes : somaInformada) + somaOutras)
-    if (itens.length && Number(f.valor) - somaEsperada > 0.05) {
+    if ((itens.length || outras.length) && Number(f.valor) - somaEsperada > 0.05) {
       add({
         chave: `fat:${f.id}:soma`,
         tipo: 'fatura_soma',
@@ -402,21 +402,97 @@ function calcularDivergencias(dados, opcoes = {}) {
       })
     }
 
-    outras.forEach((o, i) => {
-      if (taxaPermitida(o.descricao, o.valor, permitidas(f.transportadora_id)).permitida) return
+    const taxasDaTransp = permitidas(f.transportadora_id)
+    const numerario = !itens.length && outras.length > 0
+    if (numerario && !taxasDaTransp.length) {
       add({
-        chave: `fat:${f.id}:outra:${i}:${norm(o.descricao).slice(0, 40)}`,
-        tipo: 'fatura_cobranca_avulsa',
-        gravidade: Number(o.valor) >= 200 ? 'alta' : 'media',
+        chave: `fat:${f.id}:taxas_sem_cadastro`,
+        tipo: 'fatura_taxas_sem_cadastro',
+        gravidade: 'info',
         documento: 'fatura',
         documento_id: f.id,
         transportadora_id: f.transportadora_id,
-        titulo: `Cobrança avulsa na fatura: ${o.descricao}`,
-        descricao: `${rotulo} inclui "${o.descricao}" de ${brl(o.valor)}, fora dos CT-es.`,
-        valor_cobrado: o.valor,
-        valor_esperado: 0,
-        diferenca: o.valor
+        titulo: `${outras.length} taxas sem cadastro para conferir`,
+        descricao: `${rotulo} cobra ${outras.map((o) => `${o.descricao} (${brl(o.valor)})`).join(', ')}. Cadastre as taxas aceitas de ${nomeT(f.transportadora_id)}, com o valor máximo de cada uma, para o sistema apontar taxas novas ou acima do combinado.`,
+        valor_cobrado: f.valor,
+        valor_esperado: null,
+        diferenca: null
       })
+    } else {
+      outras.forEach((o, i) => {
+        const r = taxaPermitida(o.descricao, o.valor, taxasDaTransp, { moeda: o.moeda, valor_moeda: o.valor_moeda })
+        if (r.permitida) return
+        const emMoeda = r.acimaDoMaximo && r.moeda && r.moeda !== 'BRL'
+        const esperado = r.acimaDoMaximo ? (emMoeda ? arred((r.maximo * Number(o.valor)) / Number(o.valor_moeda)) : r.maximo) : 0
+        add({
+          chave: `fat:${f.id}:outra:${i}:${norm(o.descricao).slice(0, 40)}`,
+          tipo: 'fatura_cobranca_avulsa',
+          gravidade: Number(o.valor) - esperado >= 200 ? 'alta' : 'media',
+          documento: 'fatura',
+          documento_id: f.id,
+          transportadora_id: f.transportadora_id,
+          titulo: r.acimaDoMaximo ? `Taxa acima do combinado: ${o.descricao}` : numerario ? `Taxa não cadastrada: ${o.descricao}` : `Cobrança avulsa na fatura: ${o.descricao}`,
+          descricao: r.acimaDoMaximo
+            ? `${rotulo} cobra ${o.descricao} de ${emMoeda ? `${r.moeda} ${Number(o.valor_moeda).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : brl(o.valor)}, acima do máximo aceito de ${emMoeda ? `${r.moeda} ${r.maximo.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : brl(r.maximo)}.`
+            : numerario
+              ? `${rotulo} cobra "${o.descricao}" de ${brl(o.valor)}, que não está entre as taxas aceitas de ${nomeT(f.transportadora_id)}.`
+              : `${rotulo} inclui "${o.descricao}" de ${brl(o.valor)}, fora dos CT-es.`,
+          valor_cobrado: o.valor,
+          valor_esperado: esperado,
+          diferenca: arred(Number(o.valor) - esperado)
+        })
+      })
+    }
+
+    if (Number(f.cambio_fatura) > 0 && Number(f.cambio_ptax) > 0) {
+      const tolerancia = Number(process.env.FRETES_TOLERANCIA_CAMBIO_PCT || 3)
+      const excesso = Number(f.cambio_fatura) / Number(f.cambio_ptax) - 1
+      if (excesso * 100 > tolerancia) {
+        const emMoeda = outras
+          .filter((o) => o.moeda && o.moeda !== 'BRL' && Math.abs(Number(o.fator) - Number(f.cambio_fatura)) < 0.0001)
+          .reduce((acc, o) => acc + (Number(o.valor_moeda) || 0), 0)
+        const dif = arred(emMoeda * (Number(f.cambio_fatura) - Number(f.cambio_ptax)))
+        add({
+          chave: `fat:${f.id}:cambio`,
+          tipo: 'fatura_cambio',
+          gravidade: dif >= 200 ? 'alta' : 'media',
+          documento: 'fatura',
+          documento_id: f.id,
+          transportadora_id: f.transportadora_id,
+          titulo: `Câmbio ${(excesso * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% acima da PTAX`,
+          descricao: `${rotulo} converte as taxas em moeda estrangeira a ${Number(f.cambio_fatura).toLocaleString('pt-BR', { minimumFractionDigits: 4 })}, mas a PTAX de venda de ${dBR(f.cambio_data)} era ${Number(f.cambio_ptax).toLocaleString('pt-BR', { minimumFractionDigits: 4 })}. Tolerância: ${tolerancia}%.`,
+          valor_cobrado: f.valor,
+          valor_esperado: arred(Number(f.valor) - dif),
+          diferenca: dif
+        })
+      }
+    }
+  }
+
+  const porReferencia = new Map()
+  for (const f of dados.faturas) {
+    if (f.situacao === 'cancelada' || !f.referencia) continue
+    const bl = /BL\s+(\S+)/.exec(f.referencia)
+    const chaveRef = `${f.transportadora_id}|${bl ? bl[1] : f.referencia}`
+    if (!porReferencia.has(chaveRef)) porReferencia.set(chaveRef, [])
+    porReferencia.get(chaveRef).push(f)
+  }
+  for (const [, lista] of porReferencia) {
+    if (lista.length < 2) continue
+    const ordenadas = [...lista].sort((a, b) => a.id - b.id)
+    const ultima = ordenadas[ordenadas.length - 1]
+    add({
+      chave: `fat:${ordenadas.map((f) => f.id).join('-')}:mesma_referencia`,
+      tipo: 'fatura_mesma_referencia',
+      gravidade: 'media',
+      documento: 'fatura',
+      documento_id: ultima.id,
+      transportadora_id: ultima.transportadora_id,
+      titulo: 'Mesmo embarque em mais de uma fatura',
+      descricao: `As faturas ${ordenadas.map((f) => f.numero).join(', ')} de ${nomeT(ultima.transportadora_id)} são do mesmo embarque (${ultima.referencia}). Confira se não é cobrança repetida.`,
+      valor_cobrado: ultima.valor,
+      valor_esperado: null,
+      diferenca: null
     })
   }
 

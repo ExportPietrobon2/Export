@@ -191,8 +191,23 @@ const TABELAS = [
     atualizado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)`
 ]
 
+const COLUNAS_NOVAS = [
+  'ALTER TABLE frete_faturas ADD COLUMN referencia VARCHAR(160) NULL',
+  'ALTER TABLE frete_faturas ADD COLUMN cambio_fatura DECIMAL(12,6) NULL',
+  'ALTER TABLE frete_faturas ADD COLUMN cambio_ptax DECIMAL(12,6) NULL',
+  'ALTER TABLE frete_faturas ADD COLUMN cambio_data DATE NULL',
+  "ALTER TABLE frete_taxas_permitidas ADD COLUMN moeda CHAR(3) DEFAULT 'BRL'"
+]
+
 async function prepararFretes() {
   for (const sql of TABELAS) await banco.query(sql)
+  for (const sql of COLUNAS_NOVAS) {
+    try {
+      await banco.query(sql)
+    } catch (e) {
+      if (e.errno !== 1060 && e.code !== 'ER_DUP_FIELDNAME') throw e
+    }
+  }
 }
 
 async function lerConfig(chave) {

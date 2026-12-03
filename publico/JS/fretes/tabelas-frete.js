@@ -129,13 +129,14 @@ async function carregarDetalhe() {
     <div class="fin-cartao">
       <div class="fin-cartao-cab"><h2>Taxas extras aceitas</h2></div>
       <div class="fin-cartao-corpo p-3">
-        <p class="texto-sub">Qualquer componente do CT-e que não seja frete peso, ad valorem, GRIS, pedágio, despacho ou imposto vira alerta, a não ser que esteja nesta lista. Exemplos: TDE, Agendamento, TRT, Descarga.</p>
+        <p class="texto-sub">Qualquer componente do CT-e que não seja frete peso, ad valorem, GRIS, pedágio, despacho ou imposto vira alerta, a não ser que esteja nesta lista. Exemplos: TDE, Agendamento, TRT, Descarga. Para agentes de carga internacional (numerário), cadastre cada taxa da fatura: Frete marítimo (sem limite), THC, Handling, Liberação de BL etc. Use a moeda USD quando o máximo combinado for em dólar.</p>
         <table class="fr-mini mb-3"><thead><tr><th>Taxa</th><th class="num">Valor máximo</th><th>Obs.</th><th></th></tr></thead><tbody>
-          ${detalhe.taxas.length ? detalhe.taxas.map((x) => `<tr><td class="texto-forte">${esc(x.nome)}</td><td class="num">${x.valor_maximo == null ? 'sem limite' : brl(x.valor_maximo)}</td><td>${esc(x.obs || '')}</td><td class="text-end"><button class="btn btn-link btn-sm text-danger p-0" data-excluir-taxa="${x.id}">Remover</button></td></tr>`).join('') : '<tr><td colspan="4" class="texto-sub">Nenhuma taxa extra aceita.</td></tr>'}
+          ${detalhe.taxas.length ? detalhe.taxas.map((x) => `<tr><td class="texto-forte">${esc(x.nome)}</td><td class="num">${x.valor_maximo == null ? 'sem limite' : x.moeda && x.moeda !== 'BRL' ? `${esc(x.moeda)} ${n(x.valor_maximo)}` : brl(x.valor_maximo)}</td><td>${esc(x.obs || '')}</td><td class="text-end"><button class="btn btn-link btn-sm text-danger p-0" data-excluir-taxa="${x.id}">Remover</button></td></tr>`).join('') : '<tr><td colspan="4" class="texto-sub">Nenhuma taxa extra aceita.</td></tr>'}
         </tbody></table>
         <div class="row g-2 align-items-end">
-          <div class="col-md-4"><label class="form-label small">Nome da taxa (como aparece no CT-e)</label><input id="tx-nome" class="form-control form-control-sm" placeholder="TDE"></div>
-          <div class="col-md-3"><label class="form-label small">Valor máximo (opcional)</label><input id="tx-max" class="form-control form-control-sm" inputmode="decimal"></div>
+          <div class="col-md-4"><label class="form-label small">Nome da taxa (como aparece no CT-e ou na fatura)</label><input id="tx-nome" class="form-control form-control-sm" placeholder="TDE, THC, Handling..."></div>
+          <div class="col-md-2"><label class="form-label small">Valor máximo (opcional)</label><input id="tx-max" class="form-control form-control-sm" inputmode="decimal"></div>
+          <div class="col-md-1"><label class="form-label small">Moeda</label><select id="tx-moeda" class="form-select form-select-sm"><option>BRL</option><option>USD</option><option>EUR</option></select></div>
           <div class="col-md-3"><label class="form-label small">Observação</label><input id="tx-obs" class="form-control form-control-sm"></div>
           <div class="col-md-2"><button class="btn btn-outline-secondary btn-sm w-100" id="tx-add">Adicionar</button></div>
         </div>
@@ -160,6 +161,7 @@ async function carregarDetalhe() {
       transportadora_id: t.id,
       nome,
       valor_maximo: $('tx-max').value,
+      moeda: $('tx-moeda').value,
       obs: $('tx-obs').value
     })
     if (r?.erro) return avisar(r.erro, 'error')

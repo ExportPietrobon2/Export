@@ -1,7 +1,7 @@
 const express = require('express')
 const { autenticar } = require('../middlewares/autenticacao')
 const { banco } = require('../config/banco')
-const { processarArquivo, gravarFatura, gravarBoleto, numeroOuNulo, dataOuNulo } = require('../servicos/fretes/importacao')
+const { processarArquivo, gravarFatura, gravarBoleto, numeroOuNulo, dataOuNulo, limparOutras } = require('../servicos/fretes/importacao')
 const { auditarTudo, detalharCte } = require('../servicos/fretes/auditoria')
 const { lerBoleto, formatarLinha } = require('../servicos/fretes/boleto')
 const { lerConfig } = require('../servicos/fretes/estrutura')
@@ -297,14 +297,17 @@ rotas.patch(
       }
     }
     if ('outras_cobrancas' in req.body) {
+      const anteriores = json(f.outras_cobrancas, [])
+      const novas = limparOutras(
+        (req.body.outras_cobrancas || []).map((o) => {
+          const antiga = anteriores.find((a) => String(a.descricao).trim() === String(o.descricao || '').trim())
+          const valor = numeroOuNulo(o.valor) || 0
+          if (antiga && antiga.moeda && Math.abs(Number(antiga.valor) - valor) < 0.01) return { ...antiga, valor }
+          return { descricao: o.descricao, valor }
+        })
+      ).filter((o) => o.descricao)
       sets.push('outras_cobrancas = ?')
-      vals.push(
-        JSON.stringify(
-          (req.body.outras_cobrancas || [])
-            .map((o) => ({ descricao: String(o.descricao || '').slice(0, 200), valor: numeroOuNulo(o.valor) || 0 }))
-            .filter((o) => o.descricao && o.valor)
-        )
-      )
+      vals.push(JSON.stringify(novas))
     }
     if (sets.length) {
       vals.push(f.id)
@@ -628,6 +631,7 @@ rotas.post(
         transportadora_id: Number(req.body.transportadora_id),
         nome,
         valor_maximo: numeroOuNulo(req.body.valor_maximo),
+        moeda: ['USD', 'EUR'].includes(String(req.body.moeda || '').toUpperCase()) ? String(req.body.moeda).toUpperCase() : 'BRL',
         obs: vazio(req.body.obs)
       }
     ])
