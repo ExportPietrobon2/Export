@@ -23,7 +23,7 @@ const SITUACAO_FATURA = {
   paga: ['Paga', 'neutro'],
   cancelada: ['Cancelada', 'neutro']
 }
-const ORIGEM = { upload: 'Enviado na tela', email: 'E-mail', sefaz: 'SEFAZ', manual: 'Digitado' }
+const ORIGEM = { upload: 'Enviado na tela', email: 'E-mail', manual: 'Digitado' }
 const TAMANHO_MAXIMO = 14 * 1024 * 1024
 
 let aba = ABAS.some(([k]) => '#' + k === location.hash) ? location.hash.slice(1) : 'divergencias'
@@ -301,7 +301,7 @@ function renderCtes() {
           <td>${c.cancelado ? pill('Cancelado', 'neutro') : Number(c.divergencias) ? pill(`${c.divergencias} divergência(s)`, 'vencida') : pill('OK', 'quitada')}</td></tr>`
               )
               .join('')
-          : '<tr><td colspan="8"><div class="fin-vazio">Nenhum CT-e ainda. Envie os XMLs acima, ou ative a consulta automática à SEFAZ na aba Automação.</div></td></tr>'
+          : '<tr><td colspan="8"><div class="fin-vazio">Nenhum CT-e ainda. Envie os XMLs acima, ou ligue a caixa de e-mail na aba Automação.</div></td></tr>'
       }</tbody></table></div></div>`
   ligarBusca(renderCtes)
   $('fr-transp').addEventListener('change', (e) => {
@@ -397,7 +397,7 @@ async function abrirCte(id) {
   ligarAnexos(p.corpo)
   p.corpo.querySelectorAll('[data-fatura]').forEach((b) => b.addEventListener('click', () => abrirFatura(Number(b.dataset.fatura))))
   $('c-excluir').addEventListener('click', async () => {
-    if (!confirm(`Excluir o CT-e ${c.numero} do sistema? Se ele vier de novo pela SEFAZ ou e-mail, será importado outra vez.`)) return
+    if (!confirm(`Excluir o CT-e ${c.numero} do sistema? Se ele vier de novo por e-mail, será importado outra vez.`)) return
     const res = await api.fretes.excluirCte(c.id)
     if (res?.erro) return avisar(res.erro, 'error')
     p.fechar()
@@ -764,21 +764,13 @@ function renderAutomacao(a) {
         ${a.email.erro ? `<p class="text-danger small mb-0 mt-1">${esc(a.email.erro)}</p>` : ''}
       </div>
       <div class="fr-status">
-        <h3>SEFAZ (CT-es automáticos) ${estado(a.sefaz.ativo)}</h3>
-        <p class="mb-1">${a.sefaz.ativo ? `Buscando os CT-es em que o CNPJ ${esc(a.sefaz.cnpj)} é tomador, de hora em hora.` : 'Configure o certificado A1 (<code>CERTIFICADO_A1_BASE64</code> e <code>CERTIFICADO_A1_SENHA</code>) no Railway.'}</p>
-        <p class="texto-sub mb-0">Última consulta: ${dataHora(a.sefaz.ultima)} · próxima permitida: ${dataHora(a.sefaz.proxima)} · NSU ${esc(a.sefaz.nsu || '0')}</p>
-        ${a.sefaz.resultado ? `<p class="texto-sub mb-0">${res(a.sefaz.resultado)}</p>` : ''}
-        ${a.sefaz.erro ? `<p class="text-danger small mb-0 mt-1">${esc(a.sefaz.erro)}</p>` : ''}
-      </div>
-      <div class="fr-status">
-        <h3>Alertas diários ${estado(a.alertas && a.alertas.ativo)}</h3>
-        <p class="mb-1">${a.alertas && a.alertas.ativo ? 'Entre 8h e 19h, as divergências novas vão por e-mail e notificação no celular, uma vez por dia.' : 'Nenhum e-mail ou notificação de fretes é enviado. As divergências aparecem só nesta tela. Para ligar, crie <code>FRETES_ALERTAS</code> = <code>ligado</code> no Railway.'}</p>
+        <h3>Conferência automática</h3>
+        <p class="mb-1">De hora em hora o sistema lê o e-mail e confere tudo de novo. As divergências aparecem só nesta tela.</p>
         <p class="texto-sub mb-0">Último ciclo completo: ${dataHora(a.ciclo)}</p>
       </div>
     </div>
     <div class="d-flex gap-2 mt-3">
-      <button class="btn btn-pietrobon btn-sm" id="fr-rodar">Buscar agora (e-mail e SEFAZ)</button>
-      <span class="texto-sub align-self-center">A SEFAZ só aceita nova consulta 1 hora depois de responder "nenhum documento novo".</span>
+      <button class="btn btn-pietrobon btn-sm" id="fr-rodar">Buscar e-mails agora</button>
     </div>`
   $('fr-rodar').addEventListener('click', async (e) => {
     e.target.disabled = true

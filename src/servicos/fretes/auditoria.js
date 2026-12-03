@@ -342,7 +342,7 @@ function calcularDivergencias(dados, opcoes = {}) {
           documento_id: f.id,
           transportadora_id: f.transportadora_id,
           titulo: `CT-e ${it.numero_cte || it.chave_cte} não encontrado`,
-          descricao: `${rotulo} cobra o CT-e ${it.numero_cte || it.chave_cte}${it.valor_informado != null ? ` (${brl(it.valor_informado)})` : ''}, mas o XML dele não chegou ao sistema (nem pela SEFAZ, nem por e-mail/upload). Sem o CT-e não dá para conferir a cobrança.`,
+          descricao: `${rotulo} cobra o CT-e ${it.numero_cte || it.chave_cte}${it.valor_informado != null ? ` (${brl(it.valor_informado)})` : ''}, mas o XML dele não chegou ao sistema (nem por e-mail, nem por envio na tela). Sem o CT-e não dá para conferir a cobrança.`,
           valor_cobrado: it.valor_informado,
           valor_esperado: null,
           diferenca: null
@@ -359,7 +359,7 @@ function calcularDivergencias(dados, opcoes = {}) {
           documento_id: f.id,
           transportadora_id: f.transportadora_id,
           titulo: `CT-e cancelado cobrado: ${c.numero}`,
-          descricao: `${rotulo} cobra o CT-e ${c.numero}, que foi cancelado na SEFAZ.`,
+          descricao: `${rotulo} cobra o CT-e ${c.numero}, que foi cancelado.`,
           valor_cobrado: it.valor_informado != null ? it.valor_informado : valorDoCte(c),
           valor_esperado: 0,
           diferenca: it.valor_informado != null ? it.valor_informado : valorDoCte(c)

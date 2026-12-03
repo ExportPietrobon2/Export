@@ -294,7 +294,7 @@ async function processarConteudo(buffer, nome, origem, anexoId) {
             tipo: 'dacte',
             texto: c
               ? `DACTE ${d.numero || ''}: o XML deste CT-e já está no sistema`
-              : `DACTE ${d.numero || ''} em PDF: envie o XML do CT-e (ou aguarde a consulta à SEFAZ) para auditar`
+              : `DACTE ${d.numero || ''} em PDF: envie o XML do CT-e para auditar`
           })
         } else {
           resultados.push({ tipo: 'ignorado', texto: `${nome}: ${d.descricao || 'documento não reconhecido'}` })

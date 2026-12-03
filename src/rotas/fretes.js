@@ -6,9 +6,8 @@ const { auditarTudo, detalharCte } = require('../servicos/fretes/auditoria')
 const { lerBoleto, formatarLinha } = require('../servicos/fretes/boleto')
 const { lerConfig } = require('../servicos/fretes/estrutura')
 const { configuracaoEmail } = require('../servicos/fretes/caixa-email')
-const { configuracaoSefaz } = require('../servicos/fretes/sefaz-cte')
 const { leituraComIa } = require('../servicos/fretes/leitura-pdf')
-const { cicloFretes, alertasLigados } = require('../rotinas/fretes')
+const { cicloFretes } = require('../rotinas/fretes')
 const { raizCnpj } = require('../servicos/fretes/regras')
 
 const rotas = express.Router()
@@ -629,7 +628,6 @@ rotas.get(
   auth,
   embrulhar(async (req, res) => {
     const email = configuracaoEmail()
-    const sefaz = configuracaoSefaz()
     const ler = async (k) => (await lerConfig(k)) || null
     res.json({
       pdf: { ativo: true, ia: leituraComIa() },
@@ -640,17 +638,7 @@ rotas.get(
         erro: await ler('email_ultimo_erro'),
         resultado: json(await ler('email_ultimo_resultado'), null)
       },
-      sefaz: {
-        ativo: !!sefaz,
-        cnpj: sefaz ? sefaz.cnpj : null,
-        ultima: await ler('sefaz_ultima_execucao'),
-        proxima: await ler('sefaz_proxima_consulta'),
-        nsu: await ler('sefaz_ult_nsu'),
-        erro: await ler('sefaz_ultimo_erro'),
-        resultado: json(await ler('sefaz_ultimo_resultado'), null)
-      },
       cnpj_pietrobon: true,
-      alertas: { ativo: alertasLigados() },
       ciclo: await ler('ciclo_ultima_execucao')
     })
   })
@@ -660,7 +648,7 @@ rotas.post(
   '/api/fretes/automacao/executar',
   auth,
   embrulhar(async (req, res) => {
-    res.json(await cicloFretes({ forcarSefaz: true }))
+    res.json(await cicloFretes())
   })
 )
 

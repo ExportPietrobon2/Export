@@ -9,7 +9,6 @@ A tela **Auditoria de fretes** (menu → Fretes) confere sozinha os CT-es, as fa
 | Arrastar arquivos na tela | XML de CT-e e de NF-e, PDF de fatura, boleto e DACTE, ZIP com vários arquivos | Nada |
 | Digitar | Fatura (número, valor e CT-es) ou boleto (linha digitável) | Nada |
 | Caixa de e-mail (a cada hora) | Anexos XML, PDF e ZIP dos e-mails de frete que chegarem | `FRETES_IMAP_*` |
-| SEFAZ (a cada hora) | Todos os CT-es em que a Pietrobon é tomadora | Certificado A1 |
 
 Um arquivo enviado duas vezes é ignorado na segunda. Se nada for aproveitado do arquivo (erro ou PDF não reconhecido), ele pode ser enviado de novo.
 
@@ -38,7 +37,7 @@ Opcional: com `ANTHROPIC_API_KEY` configurada, a leitura passa a usar IA, que en
 **Fatura**
 - O valor é maior que a soma dos CT-es e das cobranças avulsas.
 - Um CT-e cobrado não chegou ao sistema.
-- Um CT-e cancelado na SEFAZ foi cobrado.
+- Um CT-e cancelado foi cobrado (o cancelamento entra pelo XML do evento, por e-mail ou envio na tela).
 - O mesmo CT-e aparece em duas faturas.
 - Um CT-e foi cobrado por valor maior que o do próprio CT-e.
 - Há cobranças avulsas fora dos CT-es (estadia, armazenagem...).
@@ -52,7 +51,7 @@ Opcional: com `ANTHROPIC_API_KEY` configurada, a leitura passa a usar IA, que en
 
 Cada divergência pode ficar **aberta**, **contestada** ou **aceita**. Quando o problema some (por exemplo, a transportadora manda o CT-e corrigido), ela vira **resolvida** sozinha.
 
-Alertas: vêm **desligados**. Com `FRETES_ALERTAS` = `ligado` no Railway, entre 8h e 19h, uma vez por dia, as divergências novas são enviadas por e-mail (Brevo) e por notificação push. Os e-mails do Hub só vão para export@, export2@, export3@ e joaoantonio@pietrobon.com.br (lista fixa em `src/servicos/notificacoes.js`).
+Não há alerta por e-mail ou notificação: as divergências aparecem só na tela. Os e-mails do Hub só vão para export@, export2@, export3@ e joaoantonio@pietrobon.com.br (lista fixa em `src/servicos/notificacoes.js`).
 
 ## Tabelas de frete
 
@@ -77,10 +76,6 @@ Filiais com o mesmo CNPJ raiz (os 8 primeiros números) contam como a mesma tran
 | `FRETES_IMAP_SENHA` | Senha de app do e-mail | `abcd efgh ijkl mnop` |
 | `FRETES_IMAP_PASTA` | (opcional) pasta lida | `INBOX` |
 | `FRETES_IMAP_DIAS` | (opcional) quantos dias para trás olhar na primeira leitura. Padrão: 3 | `7` |
-| `CERTIFICADO_A1_BASE64` | Certificado A1 (.pfx) em base64 | (texto longo) |
-| `CERTIFICADO_A1_SENHA` | Senha do certificado | |
-| `FRETES_ALERTAS` | (opcional) `ligado` para enviar o resumo diário de divergências por e-mail e push. Padrão: desligado | `ligado` |
-| `SEFAZ_UF_CODIGO` | (opcional) código IBGE da UF da Pietrobon. Padrão: 43 (RS) | `43` |
 
 ### E-mail
 
@@ -97,36 +92,11 @@ Pode ser a própria caixa de trabalho (por exemplo export2@pietrobon.com.br) ou 
 - **Gmail:** crie uma "senha de app" (Conta Google → Segurança). Host `imap.gmail.com`.
 - **Microsoft 365:** em geral não aceita IMAP com senha comum. Nesse caso, encaminhe os e-mails para uma conta Gmail dedicada.
 
-### Certificado A1 (Windows / PowerShell)
-
-Para gerar o texto em base64 e copiá-lo para a área de transferência:
-
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\caminho\certificado.pfx")) | Set-Clipboard
-```
-
-Depois cole esse texto em `CERTIFICADO_A1_BASE64`.
-
-Se a tela Automação mostrar o erro "criptografia antiga", converta o certificado com o OpenSSL (vem junto com o Git for Windows, em `C:\Program Files\Git\usr\bin\openssl.exe`):
-
-```bash
-openssl pkcs12 -in certificado.pfx -nodes -legacy -out temp.pem
-openssl pkcs12 -export -in temp.pem -out certificado-novo.pfx -certpbe AES-256-CBC -keypbe AES-256-CBC -macalg sha256
-```
-
-Use o `certificado-novo.pfx` e apague o `temp.pem` em seguida, porque ele contém a chave privada sem senha.
-
-Se aparecer erro de "certificado da SEFAZ não reconhecido", gere em base64 a cadeia de certificados ICP-Brasil (arquivo .pem da AC Raiz e das intermediárias) e configure em `SEFAZ_CA_BASE64`.
-
-### Regras da SEFAZ
-
-A consulta segue as regras de uso da SEFAZ: quando a resposta é "nenhum documento novo", a próxima consulta só acontece uma hora depois. O botão "Buscar agora" respeita esse intervalo. Isso evita bloqueio por consumo indevido.
-
 ## Onde está o código
 
-- `src/servicos/fretes/`: leitura de XML, boleto, PDF (`pdf-texto.js` extrai o texto, `leitura-pdf-local.js` acha os campos) e ZIP; importação; regras e auditoria; e-mail; SEFAZ; criação das tabelas no banco.
+- `src/servicos/fretes/`: leitura de XML, boleto, PDF (`pdf-texto.js` extrai o texto, `leitura-pdf-local.js` acha os campos) e ZIP; importação; regras e auditoria; e-mail; criação das tabelas no banco.
 - `src/rotas/fretes.js`: API `/api/fretes/*`.
-- `src/rotinas/fretes.js`: ciclo de hora em hora (e-mail → SEFAZ → auditoria → alerta diário).
+- `src/rotinas/fretes.js`: ciclo de hora em hora (e-mail → auditoria).
 - `publico/HTML|JS/fretes/`: telas.
 
 As tabelas do banco (`frete_*`) são criadas sozinhas quando o servidor inicia.
