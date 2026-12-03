@@ -6,7 +6,7 @@ const { lerPdf } = require('./leitura-pdf')
 const { lerZip } = require('./zip')
 const { norm, raizCnpj, arred } = require('./regras')
 const { lerConfig, gravarConfig } = require('./estrutura')
-const { ptaxVenda } = require('./ptax')
+const { cambioReferencia } = require('./ptax')
 
 const TAMANHO_MAXIMO = 15 * 1024 * 1024
 
@@ -150,11 +150,35 @@ async function cambioDasCobrancas(outras, emissao) {
   const maisComum = Object.entries(fatores).sort((a, b) => b[1] - a[1])[0]
   if (!maisComum) return { cambio_fatura: null, cambio_ptax: null, cambio_data: null }
   const [moeda, fator] = maisComum[0].split('|')
-  const ptax = await ptaxVenda(emissao, moeda)
+  const ptax = await cambioReferencia(emissao, moeda)
   return {
     cambio_fatura: Number(fator),
     cambio_ptax: ptax ? ptax.taxa : null,
     cambio_data: ptax ? ptax.data : null
+  }
+}
+
+async function atualizarCambios() {
+  const [faturas] = await banco.query(
+    `SELECT id, emissao, outras_cobrancas, cambio_fatura, cambio_ptax, cambio_data FROM frete_faturas
+     WHERE cambio_fatura IS NOT NULL AND (emissao IS NULL OR emissao >= DATE_SUB(CURDATE(), INTERVAL 120 DAY))`
+  )
+  for (const f of faturas) {
+    let outras = f.outras_cobrancas
+    if (typeof outras === 'string') {
+      try {
+        outras = JSON.parse(outras)
+      } catch (_) {
+        outras = []
+      }
+    }
+    const emissao = f.emissao instanceof Date ? f.emissao.toISOString().slice(0, 10) : dataOuNulo(f.emissao)
+    const c = await cambioDasCobrancas(Array.isArray(outras) ? outras : [], emissao)
+    if (c.cambio_ptax == null) continue
+    const dataAtual = f.cambio_data instanceof Date ? f.cambio_data.toISOString().slice(0, 10) : dataOuNulo(f.cambio_data)
+    if (Math.abs(Number(f.cambio_ptax || 0) - c.cambio_ptax) > 0.00001 || dataAtual !== c.cambio_data) {
+      await banco.query('UPDATE frete_faturas SET cambio_ptax = ?, cambio_data = ? WHERE id = ?', [c.cambio_ptax, c.cambio_data, f.id])
+    }
   }
 }
 
@@ -389,6 +413,7 @@ async function processarArquivo({ nome, buffer, origem = 'upload', remetente, as
 
 module.exports = {
   processarArquivo,
+  atualizarCambios,
   limparOutras,
   gravarFatura,
   gravarBoleto,

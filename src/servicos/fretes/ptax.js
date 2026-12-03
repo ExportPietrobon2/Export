@@ -34,4 +34,14 @@ async function ptaxVenda(dataIso, moeda = 'USD') {
   }
 }
 
-module.exports = { ptaxVenda }
+async function cambioReferencia(dataIso, moeda = 'USD') {
+  const data = /^\d{4}-\d{2}-\d{2}$/.test(String(dataIso || '')) ? dataIso : new Date().toISOString().slice(0, 10)
+  const anterior = new Date(data + 'T12:00:00Z')
+  anterior.setUTCDate(anterior.getUTCDate() - 1)
+  const [doDia, doDiaAnterior] = await Promise.all([ptaxVenda(data, moeda), ptaxVenda(anterior.toISOString().slice(0, 10), moeda)])
+  const candidatos = [doDia, doDiaAnterior].filter((c) => c && c.taxa > 0)
+  if (!candidatos.length) return null
+  return candidatos.sort((a, b) => b.taxa - a.taxa)[0]
+}
+
+module.exports = { ptaxVenda, cambioReferencia }

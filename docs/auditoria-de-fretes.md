@@ -45,7 +45,7 @@ Opcional: com `ANTHROPIC_API_KEY` configurada, a leitura passa a usar IA, que en
 **Fatura de agente de carga / numerário (frete internacional)**
 - Lida a partir de PDFs com tabela de taxas (taxa, moeda, valor, câmbio, valor em R$) cuja soma bate com o total, emitidos por outra empresa com CNPJ. Exemplo: Syndex.
 - Cada taxa é conferida contra as **taxas aceitas** do agente, com valor máximo em R$ ou em USD/EUR. Taxa nova ou acima do máximo vira alerta. Enquanto o agente não tiver nenhuma taxa cadastrada, aparece um único aviso listando as taxas cobradas.
-- **Câmbio:** o fator usado na fatura é comparado com a PTAX de venda do Banco Central na data da fatura. Acima da tolerância (padrão 3%, variável `FRETES_TOLERANCIA_CAMBIO_PCT`), vira alerta com a diferença em R$.
+- **Câmbio:** o fator usado na fatura é comparado com a PTAX de venda do Banco Central. A referência é a maior entre a PTAX do dia da fatura e a do dia útil anterior, porque a fatura pode ter sido emitida antes do fechamento (por volta das 13h). Acima da tolerância (padrão 3%, variável `FRETES_TOLERANCIA_CAMBIO_PCT`), vira alerta com a diferença em R$.
 - **Mesmo embarque:** duas faturas do mesmo agente com o mesmo BL (ou processo) geram aviso de possível cobrança repetida.
 
 **Boleto**

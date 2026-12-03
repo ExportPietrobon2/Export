@@ -31,6 +31,11 @@ const valorDoCte = (c) => Number(c.valor_receber) || Number(c.valor_total) || 0
 const TOLERANCIA_PESO = 0.02
 
 async function carregarDados() {
+  try {
+    await require('./importacao').atualizarCambios()
+  } catch (e) {
+    console.error('Fretes · câmbio:', e.message)
+  }
   await banco.query(`UPDATE frete_fatura_itens i JOIN frete_ctes c ON c.chave = i.chave_cte
     SET i.cte_id = c.id WHERE i.cte_id IS NULL AND i.chave_cte IS NOT NULL`)
   await banco.query(`UPDATE frete_fatura_itens i
@@ -460,7 +465,7 @@ function calcularDivergencias(dados, opcoes = {}) {
           documento_id: f.id,
           transportadora_id: f.transportadora_id,
           titulo: `Câmbio ${(excesso * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% acima da PTAX`,
-          descricao: `${rotulo} converte as taxas em moeda estrangeira a ${Number(f.cambio_fatura).toLocaleString('pt-BR', { minimumFractionDigits: 4 })}, mas a PTAX de venda de ${dBR(f.cambio_data)} era ${Number(f.cambio_ptax).toLocaleString('pt-BR', { minimumFractionDigits: 4 })}. Tolerância: ${tolerancia}%.`,
+          descricao: `${rotulo} converte as taxas em moeda estrangeira a ${Number(f.cambio_fatura).toLocaleString('pt-BR', { minimumFractionDigits: 4 })}, mas a PTAX de venda de referência (a maior entre o dia da fatura e o dia útil anterior, ${dBR(f.cambio_data)}) era ${Number(f.cambio_ptax).toLocaleString('pt-BR', { minimumFractionDigits: 4 })}. Tolerância: ${tolerancia}%.`,
           valor_cobrado: f.valor,
           valor_esperado: arred(Number(f.valor) - dif),
           diferenca: dif
