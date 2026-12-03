@@ -333,6 +333,29 @@ rotas.delete(
   '/api/fretes/faturas/:id',
   auth,
   embrulhar(async (req, res) => {
+    const [[f]] = await banco.query('SELECT id, anexo_id, transportadora_id FROM frete_faturas WHERE id = ?', [req.params.id])
+    if (f && req.query.nao_frete === '1') {
+      if (f.anexo_id) {
+        await banco.query('DELETE FROM frete_boletos WHERE fatura_id = ? AND anexo_id = ?', [f.id, f.anexo_id])
+      }
+      await banco.query('DELETE FROM frete_fatura_itens WHERE fatura_id = ?', [f.id])
+      await banco.query('UPDATE frete_boletos SET fatura_id = NULL, vinculo_manual = 0 WHERE fatura_id = ?', [f.id])
+      await banco.query('DELETE FROM frete_faturas WHERE id = ?', [f.id])
+      if (f.transportadora_id) {
+        const [[uso]] = await banco.query(
+          `SELECT
+            (SELECT COUNT(*) FROM frete_ctes WHERE transportadora_id = ?) +
+            (SELECT COUNT(*) FROM frete_faturas WHERE transportadora_id = ?) +
+            (SELECT COUNT(*) FROM frete_boletos WHERE transportadora_id = ?) +
+            (SELECT COUNT(*) FROM frete_tabelas WHERE transportadora_id = ?) +
+            (SELECT COUNT(*) FROM frete_taxas_permitidas WHERE transportadora_id = ?) AS total`,
+          Array(5).fill(f.transportadora_id)
+        )
+        if (!Number(uso.total)) await banco.query('DELETE FROM frete_transportadoras WHERE id = ?', [f.transportadora_id])
+      }
+      await auditarTudo()
+      return res.json({ ok: true })
+    }
     await banco.query('DELETE FROM frete_fatura_itens WHERE fatura_id = ?', [req.params.id])
     await banco.query('UPDATE frete_boletos SET fatura_id = NULL, vinculo_manual = 0 WHERE fatura_id = ?', [req.params.id])
     await banco.query('DELETE FROM frete_faturas WHERE id = ?', [req.params.id])

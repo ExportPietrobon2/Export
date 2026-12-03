@@ -142,6 +142,7 @@ export const api = {
     criarFatura: (dados) => requisitar('POST', '/api/fretes/faturas', dados),
     editarFatura: (id, dados) => requisitar('PATCH', `/api/fretes/faturas/${id}`, dados),
     excluirFatura: (id) => requisitar('DELETE', `/api/fretes/faturas/${id}`),
+    naoEhFrete: (id) => requisitar('DELETE', `/api/fretes/faturas/${id}?nao_frete=1`),
     boletos: () => requisitar('GET', '/api/fretes/boletos'),
     lerBoleto: (linha) => requisitar('POST', '/api/fretes/boletos/ler', { linha }),
     criarBoleto: (dados) => requisitar('POST', '/api/fretes/boletos', dados),

@@ -546,7 +546,8 @@ async function abrirFatura(id) {
     <div class="d-flex flex-wrap gap-2 mt-4">
       <button class="btn btn-ok-grande" id="f-salvar">Salvar e conferir</button>
       ${f.anexo_id ? `<button class="btn btn-outline-secondary" data-anexo="${f.anexo_id}">Abrir PDF</button>` : ''}
-      <button class="btn btn-outline-danger ms-auto" id="f-excluir">Excluir</button>
+      <button class="btn btn-outline-secondary ms-auto" id="f-nao-frete" title="Era um documento de venda ou outro assunto: some do sistema junto com o boleto do mesmo PDF">Não é frete</button>
+      <button class="btn btn-outline-danger" id="f-excluir">Excluir</button>
     </div>`
   ligarLinksDivergencia(r.divergencias)
   ligarAnexos(p.corpo)
@@ -558,6 +559,14 @@ async function abrirFatura(id) {
     if (res?.erro) return avisar(res.erro, 'error')
     avisar('Fatura salva e conferida.')
     abrirFatura(f.id)
+    atualizarTudo()
+  })
+  $('f-nao-frete').addEventListener('click', async () => {
+    if (!confirm(`A fatura ${f.numero} não é de frete? Ela some do sistema, junto com o boleto que veio no mesmo PDF e a transportadora, se não tiver mais nada.`)) return
+    const res = await api.fretes.naoEhFrete(f.id)
+    if (res?.erro) return avisar(res.erro, 'error')
+    p.fechar()
+    avisar(`Fatura ${f.numero} removida.`)
     atualizarTudo()
   })
   $('f-excluir').addEventListener('click', async () => {

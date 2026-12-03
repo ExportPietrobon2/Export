@@ -87,7 +87,8 @@ Pode ser a própria caixa de trabalho (por exemplo export2@pietrobon.com.br) ou 
   - o assunto ou o nome do anexo fala em CT-e, DACTE, conhecimento, fatura, boleto, duplicata, frete ou cobrança;
   - o anexo é um XML;
   - o remetente é um e-mail (ou domínio) cadastrado na transportadora, em "Transportadoras e tabelas".
-- PDF que não traz CT-e nem boleto não vira fatura. Isso evita que invoices comerciais virem faturas de frete.
+- Um PDF só vira fatura de frete se trouxer CT-e ou boleto e se o emissor tiver CNPJ e não for a própria Pietrobon. Documentos de venda (commercial invoice, proforma, packing list, pedido de exportação, com incoterm, importer ou consignee) são ignorados, a não ser que tragam uma chave de CT-e válida. As chaves de CT-e são conferidas por completo: UF, mês, CNPJ do emissor, modelo 57 e dígito verificador.
+- Se mesmo assim entrar algo que não é frete, abra a fatura e clique em **Não é frete**. Ela some junto com o boleto do mesmo PDF e com a transportadora criada para ela, se não tiver mais nada.
 - Conta de hospedagem com POP/IMAP (Locaweb, KingHost, HostGator etc.): use o servidor IMAP do provedor, porta 993, e o e-mail e a senha da conta. Se o Outlook usa POP, confirme que ele está configurado para "deixar uma cópia das mensagens no servidor".
 - **Gmail:** crie uma "senha de app" (Conta Google → Segurança). Host `imap.gmail.com`.
 - **Microsoft 365:** em geral não aceita IMAP com senha comum. Nesse caso, encaminhe os e-mails para uma conta Gmail dedicada.

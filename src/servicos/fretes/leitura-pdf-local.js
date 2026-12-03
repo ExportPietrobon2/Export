@@ -26,14 +26,45 @@ function dvChave(chave43) {
   return resto < 2 ? 0 : 11 - resto
 }
 
+const UFS_IBGE = new Set([11, 12, 13, 14, 15, 16, 17, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32, 33, 35, 41, 42, 43, 50, 51, 52, 53])
+
+function cnpjValido(c) {
+  if (!/^\d{14}$/.test(c) || /^(\d)\1{13}$/.test(c)) return false
+  const calc = (base) => {
+    let soma = 0
+    let peso = base.length - 7
+    for (const d of base) {
+      soma += Number(d) * peso--
+      if (peso < 2) peso = 9
+    }
+    const r = soma % 11
+    return r < 2 ? 0 : 11 - r
+  }
+  return calc(c.slice(0, 12)) === Number(c[12]) && calc(c.slice(0, 13)) === Number(c[13])
+}
+
+function chaveCteValida(c) {
+  if (!/^\d{44}$/.test(c)) return false
+  if (!UFS_IBGE.has(Number(c.slice(0, 2)))) return false
+  const mes = Number(c.slice(4, 6))
+  if (mes < 1 || mes > 12) return false
+  if (c.slice(20, 22) !== '57') return false
+  if (!cnpjValido(c.slice(6, 20))) return false
+  return dvChave(c.slice(0, 43)) === Number(c[43])
+}
+
 function chavesCte(linha) {
-  const digitos = String(linha || '').replace(/[^\d]/g, '')
   const achadas = []
-  for (let i = 0; i + 44 <= digitos.length; i++) {
-    const c = digitos.slice(i, i + 44)
-    if (c.slice(20, 22) === '57' && dvChave(c.slice(0, 43)) === Number(c[43])) {
-      achadas.push(c)
-      i += 43
+  const texto = String(linha || '')
+  for (const m of texto.matchAll(/\d(?:[.\-/ ]?\d){43,}/g)) {
+    const digitos = m[0].replace(/\D/g, '')
+    if (digitos.length > 140) continue
+    for (let i = 0; i + 44 <= digitos.length; i++) {
+      const c = digitos.slice(i, i + 44)
+      if (chaveCteValida(c)) {
+        achadas.push(c)
+        break
+      }
     }
   }
   return achadas
@@ -172,7 +203,15 @@ function extrairDocumentos(texto, nomeArquivo) {
     }
   }
 
-  const pareceFatura = (ctes.length > 0 || boletos.length > 0) && (/FATURA|DUPLICATA|INVOICE|DEMONSTRATIVO/i.test(tudo) || ctes.length > 0)
+  const documentoDeVenda =
+    /COMMERCIAL\s+INVOICE|PROFORMA|PRO-FORMA|PACKING\s+LIST|INCOTERM|IMPORTER|CONSIGNEE|EXPORTER|PEDIDO\s+DE\s+(VENDA|EXPORTA)|NOTA\s+FISCAL\s+DE\s+VENDA/i.test(tudo)
+  const emitenteEhPietrobon = !cnpjBeneficiario || ehNosso(cnpjBeneficiario)
+  const temChaveCte = ctes.some((c) => c.chave)
+  const pareceFatura =
+    (ctes.length > 0 || boletos.length > 0) &&
+    !emitenteEhPietrobon &&
+    (!documentoDeVenda || temChaveCte) &&
+    (/FATURA|DUPLICATA|INVOICE|DEMONSTRATIVO/i.test(tudo) || ctes.length > 0)
   if (pareceFatura) {
     const avisos = []
     let numero = null
@@ -266,4 +305,4 @@ function lerPdfLocal(buffer, nomeArquivo) {
   return extrairDocumentos(texto, nomeArquivo)
 }
 
-module.exports = { lerPdfLocal, extrairDocumentos, chavesCte, norm }
+module.exports = { lerPdfLocal, extrairDocumentos, chavesCte, chaveCteValida, cnpjValido, norm }
