@@ -144,6 +144,12 @@ async function prepararBanco() {
     console.error('Erro ao preparar o banco:', e.message)
   }
   try {
+    const copiados = await require('./financeiro').migrarDebitosAutomaticosExterior()
+    if (copiados) console.log(`Fechamento: ${copiados} débito(s) automático(s) de NF-e copiados como lançamentos manuais.`)
+  } catch (e) {
+    console.error('Erro ao copiar débitos automáticos do Fechamento:', e.message)
+  }
+  try {
     await prepararFretes()
     console.log('Tabelas da auditoria de fretes conferidas.')
   } catch (e) {

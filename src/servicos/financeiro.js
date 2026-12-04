@@ -1,4 +1,4 @@
-const { banco } = require('../config/banco')
+const { banco, emTransacao } = require('../config/banco')
 
 const NOMES_MESES = [
   '',
@@ -292,7 +292,41 @@ async function lancamentosDaEntidade(modulo, ano, mes, entidadeId) {
     .sort((a, b) => String(a.data_lanc || '').localeCompare(String(b.data_lanc || '')))
 }
 
+async function migrarDebitosAutomaticosExterior() {
+  const [rows] = await banco.query(`
+    SELECT id, cliente_id, data, ano, mes, nf, fatura, valor_nfe
+    FROM nfe_lancamentos WHERE cliente_id IS NOT NULL AND entra_fechamento = 1 AND ${SQL_NAO_DV}`)
+  const copiar = []
+  for (const r of rows) {
+    const data = dataISO(r.data)
+    const [ano, mes] = data ? data.split('-').map(Number) : [Number(r.ano), Number(r.mes)]
+    if (!ano || !mes || !(n(r.valor_nfe) > 0)) continue
+    const mesId = await garantirMes(ano, mes)
+    copiar.push({
+      nfeId: r.id,
+      mesId,
+      clienteId: r.cliente_id,
+      data: data || `${ano}-${String(mes).padStart(2, '0')}-01`,
+      valor: n(r.valor_nfe),
+      fatura: r.fatura || null,
+      observacao: `NF-e ${r.nf || '-'} (copiado do Faturamento)`
+    })
+  }
+  await emTransacao(async (con) => {
+    for (const c of copiar) {
+      await con.query(
+        "INSERT INTO ec_lanc_exterior (mes_id, cliente_id, tipo, data_lanc, valor, fatura, observacao) VALUES (?, ?, 'debito', ?, ?, ?, ?)",
+        [c.mesId, c.clienteId, c.data, c.valor, c.fatura, c.observacao]
+      )
+      await con.query('UPDATE nfe_lancamentos SET entra_fechamento = 0 WHERE id = ?', [c.nfeId])
+    }
+    await con.query('UPDATE nfe_lancamentos SET entra_fechamento = 0 WHERE entra_fechamento = 1')
+  })
+  return copiar.length
+}
+
 module.exports = {
+  migrarDebitosAutomaticosExterior,
   NOMES_MESES,
   ehNotaDV,
   MODULOS_EC,
