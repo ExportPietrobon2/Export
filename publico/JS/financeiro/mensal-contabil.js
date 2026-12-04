@@ -1,5 +1,5 @@
 import { api } from '/JS/compartilhado/api.js'
-import { iniciarPagina, esc, pill, avisar, normalizar } from '/JS/financeiro/comum.js'
+import { iniciarPagina, esc, avisar, normalizar } from '/JS/financeiro/comum.js'
 import { seletorPais, seletorComNovo, ativarSeletoresComNovo, normalizarValor } from '/JS/compartilhado/listas.js'
 
 const CAMPOS_DV = ['nf', 'fatura', 'num_due', 'num_conhecimento', 'tipo', 'vendedor', 'produto', 'pais']
@@ -144,13 +144,6 @@ function opcoesClientes(selecionado) {
     .join('')
 }
 
-function seloFechamento(d) {
-  if (!d.cliente_id) return pill('Sem cliente', 'alerta', 'Vincule um cliente para a nota entrar no Fechamento')
-  if (d.entra_fechamento)
-    return pill('No Fechamento', 'auto', 'Gera o débito do cliente automaticamente no Fechamento contábil')
-  return pill('Fora do Fechamento', 'neutro', 'Débito lançado à mão no Fechamento')
-}
-
 function notasVisiveis() {
   const b = normalizar(busca)
   return dados.filter(
@@ -163,9 +156,7 @@ function notasVisiveis() {
 function sinaisNota(d) {
   const faltando = camposFaltando(d)
   let html = ehDV(d) ? '<span class="sinal-dv" title="Nota marcada como DV: não entra nos totais">DV</span>' : ''
-  if (!d.cliente_id) html += '<i class="sinal sinal-alerta" title="Sem cliente: não entra no Fechamento"></i>'
-  else if (d.entra_fechamento) html += '<i class="sinal sinal-auto" title="Gera o débito no Fechamento"></i>'
-  else html += '<i class="sinal sinal-neutro" title="Fora do Fechamento"></i>'
+  if (!d.cliente_id) html += '<i class="sinal sinal-alerta" title="Sem cliente"></i>'
   if (faltando.length)
     html += `<span class="sinal-campos" title="Falta: ${esc(faltando.join(', '))}">${faltando.length}</span>`
   return html
@@ -219,10 +210,6 @@ function gerarFormEdicaoInline(d) {
           <label class="form-label small fw-semibold mb-1">Cliente</label>
           <select id="ei-cliente_id-${d.id}" class="form-select form-select-sm"><option value="">Sem cliente</option>${opcoesClientes(d.cliente_id)}</select>
         </div>
-        <div class="col-12 col-md-6 d-flex align-items-end">
-          <div class="form-check"><input class="form-check-input" type="checkbox" id="ei-entra_fechamento-${d.id}" ${d.entra_fechamento ? 'checked' : ''}>
-          <label class="form-check-label small" for="ei-entra_fechamento-${d.id}">Gerar o débito do cliente no Fechamento</label></div>
-        </div>
         ${COLS.map(
           (col) => `
           <div class="col-6 col-md-3">
@@ -248,7 +235,7 @@ function renderTabela() {
   }
 
   const totalAno = visiveis.reduce((s, d) => s + valorConta(d), 0)
-  let html = `<div class="nota-legenda"><span><i class="sinal sinal-auto"></i>No Fechamento</span><span><i class="sinal sinal-alerta"></i>Sem cliente</span><span><i class="sinal sinal-neutro"></i>Fora do Fechamento</span><span><b class="sinal-campos">n</b>Campos a preencher</span><span><b class="sinal-dv">DV</b>Não entra nos totais</span><span class="ms-auto">Clique na nota para ver tudo e editar</span></div><div class="meses-lista">`
+  let html = `<div class="nota-legenda"><span><i class="sinal sinal-alerta"></i>Sem cliente</span><span><b class="sinal-campos">n</b>Campos a preencher</span><span><b class="sinal-dv">DV</b>Não entra nos totais</span><span class="ms-auto">Clique na nota para ver tudo e editar</span></div><div class="meses-lista">`
   for (let m = 1; m <= 12; m++) {
     const doMes = visiveis.filter((d) => d.mes === m)
     if (!doMes.length) continue
@@ -348,8 +335,7 @@ window.salvarEdicaoInline = async function (id) {
     vendedor: g('vendedor'),
     produto: g('produto'),
     pais: g('pais'),
-    cliente_id: g('cliente_id'),
-    entra_fechamento: document.getElementById(`ei-entra_fechamento-${id}`).checked
+    cliente_id: g('cliente_id')
   }
   const btn = document.querySelector(`#form-inline-${id} .btn-ok-grande`)
   if (btn) {
@@ -388,7 +374,6 @@ function renderResumo() {
   const totalPeso = dados.reduce((s, d) => s + pesoConta(d), 0)
   const totalNotas = dados.filter((d) => !ehDV(d)).length
   const qtdDV = dados.filter(ehDV).length
-  const noFechamento = dados.filter((d) => d.cliente_id && d.entra_fechamento && !ehDV(d)).length
   const semCliente = dados.filter((d) => !d.cliente_id).length
   const porMes = MESES.map((nome, i) => {
     const doMes = dados.filter((d) => d.mes === i + 1)
@@ -403,7 +388,6 @@ function renderResumo() {
   const hoje = new Date()
   const mesCorrente = anoAtual === hoje.getFullYear() ? hoje.getMonth() : -1
   const melhor = porMes.reduce((a, m) => (m.valor > a.valor ? m : a), porMes[0])
-  const integracao = totalNotas ? Math.round((noFechamento / totalNotas) * 100) : 0
 
   document.getElementById('resumo-contabil').innerHTML = `
     <section class="fat-hero">
@@ -419,11 +403,7 @@ function renderResumo() {
             <div><span>Média por nota</span><strong>R$ ${money(totalNotas ? totalValor / totalNotas : 0)}</strong></div>
             <div><span>Melhor mês</span><strong>${melhor.valor ? melhor.nome : '—'}</strong></div>
           </div>
-          <div class="fat-integracao">
-            <div class="fat-integracao-topo"><span>Integração com o Fechamento</span><strong>${integracao}%</strong></div>
-            <div class="fat-integracao-barra"><span style="width:${integracao}%"></span></div>
-            <div class="fat-integracao-sub">${noFechamento} de ${totalNotas} nota(s) geram o débito sozinhas${semCliente ? ` · <button class="fat-link" id="fat-ver-sem-cliente">${semCliente} sem cliente</button>` : ''}</div>
-          </div>
+          ${semCliente ? `<div class="fat-integracao"><div class="fat-integracao-sub"><button class="fat-link" id="fat-ver-sem-cliente">${semCliente} nota(s) sem cliente</button></div></div>` : ''}
         </div>
         <div class="fat-grafico" role="img" aria-label="Faturamento por mês">
           ${porMes
@@ -471,8 +451,6 @@ async function salvarNota() {
     registro[c.k] = document.getElementById('f-' + c.k)?.value || null
   })
   registro.cliente_id = document.getElementById('f-cliente_id').value || null
-  registro.entra_fechamento = document.getElementById('f-entra_fechamento').checked
-  if (!registro.cliente_id && !confirm('Lançar a nota sem cliente? Ela não vai gerar o débito no Fechamento.')) return
   const btn = document.getElementById('btn-salvar-nota')
   btn.disabled = true
   const r = await api.contabil.criar(registro)
@@ -818,8 +796,6 @@ function montarInterface() {
         <div class="col-12 col-md-5"><label class="form-label small mb-0">Cliente</label>
           <div class="d-flex gap-2"><select id="f-cliente_id" class="form-select form-select-sm"><option value="">Selecione o cliente…</option></select>
           <a class="btn-icone" href="/HTML/financeiro/cadastros.html#clientes" title="Cadastrar cliente">+</a></div></div>
-        <div class="col-12 col-md-7 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" id="f-entra_fechamento" checked>
-          <label class="form-check-label small" for="f-entra_fechamento">Gerar o débito do cliente no Fechamento contábil (sem relançar)</label></div></div>
         <div class="col-6 col-md-2"><label class="form-label small mb-0">Data</label><input type="date" id="f-data" class="form-control form-control-sm"></div>
         <div class="col-6 col-md-2"><label class="form-label small mb-0">Mês (se sem data)</label><select id="f-mes" class="form-select form-select-sm"><option value="">—</option>${MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select></div>
         <div class="col-6 col-md-2"><label class="form-label small mb-0">NF</label><input type="text" id="f-nf" class="form-control form-control-sm"></div>

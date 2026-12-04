@@ -143,11 +143,10 @@ async function garantirMesesAteHoje() {
   const hoje = new Date()
   const chaveHoje = chavePeriodo(hoje.getFullYear(), hoje.getMonth() + 1)
   const [[min]] = await banco.query('SELECT MIN(ano * 12 + mes) AS c FROM ec_meses')
-  const [[minNf]] = await banco.query('SELECT MIN(ano * 12 + mes) AS c FROM nfe_lancamentos WHERE entra_fechamento = 1')
   const [[minPg]] = await banco.query(
     'SELECT MIN(YEAR(data_pgto) * 12 + MONTH(data_pgto)) AS c FROM fin_pagamentos WHERE entra_fechamento = 1 AND data_pgto IS NOT NULL'
   )
-  const candidatos = [min && min.c, minNf && minNf.c, minPg && minPg.c, chaveHoje].filter((c) => c)
+  const candidatos = [min && min.c, minPg && minPg.c, chaveHoje].filter((c) => c)
   const inicio = Math.min(...candidatos.map(Number))
   const [existentes] = await banco.query('SELECT ano * 12 + mes AS c FROM ec_meses')
   const tem = new Set(existentes.map((e) => Number(e.c)))
@@ -187,25 +186,6 @@ const MODULOS_EC = {
 }
 
 async function lancamentosAutomaticos(modulo) {
-  if (modulo === 'exterior') {
-    const [rows] = await banco.query(`
-      SELECT id, cliente_id, data, ano, mes, nf, fatura, valor_nfe
-      FROM nfe_lancamentos WHERE cliente_id IS NOT NULL AND entra_fechamento = 1 AND ${SQL_NAO_DV}`)
-    return rows.map((r) => {
-      const data = dataISO(r.data)
-      return {
-        id: 'nf-' + r.id,
-        entidade_id: r.cliente_id,
-        chave: data ? periodoDaData(data).chave : chavePeriodo(r.ano, r.mes),
-        data_lanc: data,
-        tipo: 'debito',
-        valor: n(r.valor_nfe),
-        fatura: r.fatura,
-        observacao: `NF-e ${r.nf || '-'} (Faturamento)`,
-        automatico: true
-      }
-    })
-  }
   if (modulo === 'adiant_fornecedores') {
     const [rows] = await banco.query(`
       SELECT p.id, p.data_pgto, p.valor_reais, i.id AS imp_id, i.invoice, i.fornecedor_id, i.data_chegada

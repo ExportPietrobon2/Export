@@ -43,25 +43,12 @@ async function prepararRegistro(b, atual) {
     r.ano = ano
     r.mes = mes
   }
-  if (!r.cliente_id) r.entra_fechamento = 0
-  else if (!atual && !('entra_fechamento' in b)) r.entra_fechamento = 1
-  let aviso = null
+  r.entra_fechamento = 0
   if (r.cliente_id) {
     const [[cli]] = await banco.query('SELECT pais FROM ec_clientes WHERE id = ?', [r.cliente_id])
     if (cli && !r.pais) r.pais = cli.pais
-    if (r.entra_fechamento && r.fatura) {
-      const [[manual]] = await banco.query(
-        "SELECT id FROM ec_lanc_exterior WHERE cliente_id = ? AND tipo = 'debito' AND fatura = ?",
-        [r.cliente_id, r.fatura]
-      )
-      if (manual) {
-        r.entra_fechamento = 0
-        aviso =
-          'Já existe um débito lançado à mão no Fechamento para esta fatura. A nota foi salva, mas não gerou outro débito para não duplicar.'
-      }
-    }
   }
-  return { registro: r, aviso }
+  return { registro: r, aviso: null }
 }
 
 rotas.get('/api/contabil/anos', autenticar(), async (req, res) => {

@@ -82,7 +82,7 @@ rotas.delete('/api/ec/lancamentos/:modulo/:id', autenticar(), async (req, res) =
   const cfg = MODULOS_EC[req.params.modulo]
   if (!cfg) return res.status(400).json({ erro: 'Módulo inválido.' })
   if (!/^\d+$/.test(req.params.id)) {
-    return res.status(400).json({ erro: 'Lançamento automático: altere na origem (Faturamento ou Importações).' })
+    return res.status(400).json({ erro: 'Lançamento automático: altere na origem (Importações).' })
   }
   await banco.query(`DELETE FROM ${cfg.tabela} WHERE id = ?`, [req.params.id])
   res.json({ ok: true })

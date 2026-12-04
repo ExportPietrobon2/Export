@@ -28,7 +28,7 @@ const MODULOS = {
     colA: 'Débito do mês',
     colD: 'Baixa do mês',
     aviso:
-      'As notas lançadas em Faturamento (NF-e) com cliente geram o débito aqui sozinhas. Lance à mão só as baixas (recebimentos) e ajustes.'
+      'Lance à mão os débitos (faturas), as baixas (recebimentos) e os ajustes de cada cliente.'
   },
   adiant_clientes: {
     titulo: 'Adiantamentos de Clientes',
